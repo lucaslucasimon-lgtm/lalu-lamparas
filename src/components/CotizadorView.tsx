@@ -17,6 +17,7 @@ import { calcCotizacion, formatCLP, formatNumber } from "@/lib/calculations";
 import {
   LALU_CONTACT,
   buildWhatsAppQuoteMessage,
+  copyTextSafely,
   downloadQuotePDF,
 } from "@/lib/export";
 import { UiverseGoldButton, UiverseSwitch } from "./ui/UiverseControls";
@@ -137,9 +138,11 @@ export function CotizadorView({
     payload: Parameters<typeof buildWhatsAppQuoteMessage>[0]
   ) => {
     const text = buildWhatsAppQuoteMessage(payload, config);
-    await navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+    const ok = await copyTextSafely(text);
+    if (ok) {
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 2000);
+    }
   };
 
   const currentPayload = {

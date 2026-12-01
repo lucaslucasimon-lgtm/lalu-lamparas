@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { calcCotizacion, calcPiezaMadera, calcTablaStats } from "../src/lib/calculations.ts";
+import { readFileSync } from "node:fs";
+import { calcCotizacion, calcPiezaMadera, calcTablaStats, formatCLP } from "../src/lib/calculations.ts";
 
 const config = {
   id: 1,
@@ -15,6 +16,7 @@ const quote = calcCotizacion(16000, 6, false, true, config);
 assert.equal(Math.round(quote.costoTotalBase), 58081);
 assert.equal(quote.precioSugerido, 121000);
 assert.equal(Math.round(quote.gananciaNeta), 43561);
+assert.equal(formatCLP(quote.precioSugerido), "$121.000");
 
 const tabla = calcTablaStats({
   espesor: 1,
@@ -29,4 +31,11 @@ const pieza = calcPiezaMadera(1, 10, 6, 180, tabla.costoPorCm3, 0.19);
 assert.equal(pieza.volumen_cm3, 10800);
 assert.equal(Math.round(pieza.costo_neto), 19753);
 
-console.log("OK: calculations match Excel reference values");
+// Verificar datos bancarios y WhatsApp en export.ts
+const exportSrc = readFileSync(new URL("../src/lib/export.ts", import.meta.url), "utf8");
+assert.ok(exportSrc.includes("Ohlalu SpA"), "Falta razón social Ohlalu SpA");
+assert.ok(exportSrc.includes("77.614.558-0"), "Falta RUT Ohlalu SpA");
+assert.ok(exportSrc.includes("00-038-56263-27"), "Falta cuenta Banco de Chile");
+assert.ok(exportSrc.includes("56922278249"), "Falta número WhatsApp Lalú");
+
+console.log("OK: calculations and bank/WhatsApp constants verified");

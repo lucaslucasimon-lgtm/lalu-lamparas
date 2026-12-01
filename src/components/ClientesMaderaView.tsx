@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { formatCLP } from "@/lib/calculations";
-import { buildWhatsAppWoodClientMessage } from "@/lib/export";
+import { buildWhatsAppWoodClientMessage, copyTextSafely } from "@/lib/export";
 import type { ClienteMadera, EstadoPedidoMadera } from "@/lib/types";
 
 const ESTADOS: EstadoPedidoMadera[] = [
@@ -140,9 +140,11 @@ export function ClientesMaderaView() {
 
   const copyWhatsApp = async (c: ClienteMadera) => {
     const text = buildWhatsAppWoodClientMessage(c);
-    await navigator.clipboard.writeText(text);
-    setCopiedId(c.id);
-    setTimeout(() => setCopiedId(null), 2000);
+    const ok = await copyTextSafely(text);
+    if (ok) {
+      setCopiedId(c.id);
+      setTimeout(() => setCopiedId(null), 2000);
+    }
   };
 
   return (

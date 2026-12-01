@@ -40,10 +40,12 @@ export function LamparaBuilderView({
     lamparas,
     config,
     addLampara,
+    updateLampara,
     addCotizacion,
     deleteLampara,
   } = useStore();
 
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [nombre, setNombre] = useState("");
   const [cliente, setCliente] = useState("");
   const [notas, setNotas] = useState("");
@@ -132,20 +134,30 @@ export function LamparaBuilderView({
     if (!nombre.trim()) return;
     setSaving(true);
     try {
-      const created = await addLampara({
+      const payload = {
         nombre: nombre.trim(),
         cliente_opcional: cliente.trim(),
         notas: notas.trim(),
         items,
         piezas_madera: piezasMadera,
         costo_materiales: Math.round(totalMateriales),
-      });
+      };
+
+      let lamparaId: string | undefined;
+      if (editingId) {
+        await updateLampara(editingId, payload);
+        lamparaId = editingId;
+      } else {
+        const created = await addLampara(payload);
+        if (!created) return;
+        lamparaId = created.id;
+      }
 
       if (alsoCreateQuote) {
         await addCotizacion({
           descripcion: nombre.trim(),
           cliente_nombre: cliente.trim(),
-          lampara_id: created?.id ?? null,
+          lampara_id: lamparaId ?? null,
           costo_materiales: Math.round(totalMateriales),
           horas: Number(horas) || 0,
           pieza_unica: piezaUnica,
@@ -159,14 +171,15 @@ export function LamparaBuilderView({
           horas: Number(horas) || 0,
           pieza_unica: piezaUnica,
           madera_rescatada: maderaRescatada,
-          lampara_id: created?.id,
+          lampara_id: lamparaId,
           notas: notas.trim(),
         });
       } else {
-        setSavedNotice("Lámpara guardada en tu catálogo");
+        setSavedNotice(editingId ? "Lámpara actualizada" : "Lámpara guardada en tu catálogo");
         setTimeout(() => setSavedNotice(null), 2500);
       }
 
+      setEditingId(null);
       setNombre("");
       setCliente("");
       setNotas("");
@@ -178,6 +191,7 @@ export function LamparaBuilderView({
   };
 
   const loadLampara = (l: Lampara) => {
+    setEditingId(l.id);
     setNombre(l.nombre);
     setCliente(l.cliente_opcional);
     setNotas(l.notas);

@@ -9,16 +9,28 @@ import {
   Trash2,
   Check,
   Sparkles,
+  Landmark,
+  LampCeiling,
+  ExternalLink,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { calcCotizacion, formatCLP, formatNumber } from "@/lib/calculations";
-import { buildWhatsAppQuoteMessage, downloadQuotePDF } from "@/lib/export";
+import {
+  LALU_CONTACT,
+  buildWhatsAppQuoteMessage,
+  downloadQuotePDF,
+  getWhatsAppChatUrl,
+} from "@/lib/export";
+import { UiverseGoldButton, UiverseSwitch } from "./ui/UiverseControls";
 
 interface CotizadorViewProps {
   incomingQuote: {
     descripcion: string;
     cliente_nombre: string;
     costo_materiales: number;
+    horas?: number;
+    pieza_unica?: boolean;
+    madera_rescatada?: boolean;
     lampara_id?: string;
     notas: string;
   } | null;
@@ -29,7 +41,7 @@ export function CotizadorView({
   incomingQuote,
   onClearIncomingQuote,
 }: CotizadorViewProps) {
-  const { config, cotizaciones, addCotizacion, deleteCotizacion } = useStore();
+  const { config, lamparas, cotizaciones, addCotizacion, deleteCotizacion } = useStore();
 
   const [descripcion, setDescripcion] = useState("");
   const [clienteNombre, setClienteNombre] = useState("");
@@ -48,11 +60,29 @@ export function CotizadorView({
       setDescripcion(incomingQuote.descripcion);
       setClienteNombre(incomingQuote.cliente_nombre);
       setCostoMateriales(String(incomingQuote.costo_materiales));
+      if (typeof incomingQuote.horas === "number") setHoras(String(incomingQuote.horas));
+      if (typeof incomingQuote.pieza_unica === "boolean") setPiezaUnica(incomingQuote.pieza_unica);
+      if (typeof incomingQuote.madera_rescatada === "boolean") {
+        setMaderaRescatada(incomingQuote.madera_rescatada);
+      }
       setLamparaId(incomingQuote.lampara_id ?? null);
       setNotas(incomingQuote.notas);
       onClearIncomingQuote();
     }
   }, [incomingQuote, onClearIncomingQuote]);
+
+  const handleSelectSavedLampara = (id: string) => {
+    const found = lamparas.find((l) => l.id === id);
+    if (!found) {
+      setLamparaId(null);
+      return;
+    }
+    setLamparaId(found.id);
+    setDescripcion(found.nombre);
+    setClienteNombre(found.cliente_opcional);
+    setCostoMateriales(String(found.costo_materiales));
+    setNotas(found.notas);
+  };
 
   const liveCalc = useMemo(
     () =>
@@ -126,22 +156,59 @@ export function CotizadorView({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-stone-900">Cotizador con IVA</h2>
-        <p className="text-sm text-stone-500">
-          Calcula precio sugerido, ganancia neta, IVA ({Math.round(config.iva * 100)}%) y genera PDF o resumen para WhatsApp.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight text-stone-900">
+            Cotizador con IVA
+          </h2>
+          <p className="text-sm text-stone-500">
+            Cotizaciones con logo Lalú, datos bancarios ({LALU_CONTACT.razonSocial}) y exportación inmediata a PDF o WhatsApp.
+          </p>
+        </div>
+
+        <a
+          href={getWhatsAppChatUrl()}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-2 self-start sm:self-auto rounded-full bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold shadow-sm transition cursor-pointer"
+        >
+          <MessageCircle className="w-4 h-4" />
+          WhatsApp Lalú ({LALU_CONTACT.whatsappDisplay})
+          <ExternalLink className="w-3 h-3 opacity-80" />
+        </a>
       </div>
 
       {/* Calculadora en vivo */}
       <form
         onSubmit={handleSave}
-        className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm grid grid-cols-1 lg:grid-cols-3 gap-6"
+        className="lalu-card p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-3 gap-6"
       >
         <div className="lg:col-span-2 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Selector enlazado desde Armador de Lámparas */}
+          {lamparas.length > 0 && (
+            <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-900 shrink-0">
+                <LampCeiling className="w-4 h-4 text-amber-600" />
+                Enlazar lámpara armada:
+              </div>
+              <select
+                value={lamparaId ?? ""}
+                onChange={(e) => handleSelectSavedLampara(e.target.value)}
+                className="flex-1 rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-800"
+              >
+                <option value="">-- Ingreso manual o selecciona una lámpara guardada --</option>
+                {lamparas.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.nombre} — Materiales: {formatCLP(l.costo_materiales)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-stone-700 mb-1">
+              <label className="block text-xs font-medium text-stone-600 mb-1">
                 Descripción / Producto *
               </label>
               <input
@@ -150,11 +217,11 @@ export function CotizadorView({
                 placeholder="Ej: Lámpara Colgante 1,50m Lenga"
                 value={descripcion}
                 onChange={(e) => setDescripcion(e.target.value)}
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm text-stone-900 focus:bg-white transition"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-stone-700 mb-1">
+              <label className="block text-xs font-medium text-stone-600 mb-1">
                 Nombre Cliente (opcional)
               </label>
               <input
@@ -162,11 +229,11 @@ export function CotizadorView({
                 placeholder="Ej: Waldemar"
                 value={clienteNombre}
                 onChange={(e) => setClienteNombre(e.target.value)}
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm text-stone-900 focus:bg-white transition"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-stone-700 mb-1">
+              <label className="block text-xs font-medium text-stone-600 mb-1">
                 Costo Materiales (CLP)
               </label>
               <input
@@ -174,11 +241,11 @@ export function CotizadorView({
                 min="0"
                 value={costoMateriales}
                 onChange={(e) => setCostoMateriales(e.target.value)}
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium"
+                className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm font-semibold text-stone-900 tabular-nums focus:bg-white transition"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-stone-700 mb-1">
+              <label className="block text-xs font-medium text-stone-600 mb-1">
                 Horas de Trabajo ({formatCLP(config.valor_hora)}/hr)
               </label>
               <input
@@ -187,39 +254,28 @@ export function CotizadorView({
                 min="0"
                 value={horas}
                 onChange={(e) => setHoras(e.target.value)}
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium"
+                className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm font-semibold text-stone-900 tabular-nums focus:bg-white transition"
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-4 pt-1">
-            <label className="inline-flex items-center gap-2 text-sm text-stone-800 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={piezaUnica}
-                onChange={(e) => setPiezaUnica(e.target.checked)}
-                className="rounded border-stone-300 text-amber-600 focus:ring-amber-500"
-              />
-              <span>
-                Pieza Única / A Pedido (+{Math.round(config.recargo_pieza_unica * 100)}%)
-              </span>
-            </label>
-
-            <label className="inline-flex items-center gap-2 text-sm text-stone-800 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={maderaRescatada}
-                onChange={(e) => setMaderaRescatada(e.target.checked)}
-                className="rounded border-stone-300 text-amber-600 focus:ring-amber-500"
-              />
-              <span>
-                Madera Rescatada Patagonia (+{Math.round(config.recargo_madera_rescatada * 100)}%)
-              </span>
-            </label>
+          <div className="flex flex-wrap gap-5 pt-1">
+            <UiverseSwitch
+              checked={piezaUnica}
+              onChange={setPiezaUnica}
+              label="Pieza Única / A Pedido"
+              badge={`+${Math.round(config.recargo_pieza_unica * 100)}%`}
+            />
+            <UiverseSwitch
+              checked={maderaRescatada}
+              onChange={setMaderaRescatada}
+              label="Madera Rescatada Patagonia"
+              badge={`+${Math.round(config.recargo_madera_rescatada * 100)}%`}
+            />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-stone-700 mb-1">
+            <label className="block text-xs font-medium text-stone-600 mb-1">
               Notas para la cotización (aparecen en PDF y WhatsApp)
             </label>
             <input
@@ -227,15 +283,29 @@ export function CotizadorView({
               placeholder="Ej: Incluye instalación de tensores y luz cálida 3000K"
               value={notas}
               onChange={(e) => setNotas(e.target.value)}
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm text-stone-900 focus:bg-white transition"
             />
+          </div>
+
+          {/* Mini tarjeta de datos bancarios incluidos */}
+          <div className="rounded-xl bg-[#FAF8F5] border border-stone-200/80 px-3.5 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-stone-600">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-stone-800">
+              <Landmark className="w-3.5 h-3.5 text-amber-600" />
+              Datos bancarios en PDF/WhatsApp:
+            </span>
+            <span>{LALU_CONTACT.razonSocial}</span>
+            <span>RUT {LALU_CONTACT.rut}</span>
+            <span>
+              {LALU_CONTACT.banco} · {LALU_CONTACT.tipoCuenta} {LALU_CONTACT.numeroCuenta}
+            </span>
+            <span>{LALU_CONTACT.email}</span>
           </div>
         </div>
 
         {/* Panel de resultado en vivo */}
-        <div className="bg-gradient-to-b from-stone-900 to-stone-950 text-stone-100 rounded-2xl p-5 ring-1 ring-amber-500/20 shadow-md flex flex-col justify-between space-y-4 tabular-nums">
+        <div className="bg-gradient-to-b from-stone-900 to-stone-950 text-stone-100 rounded-2xl p-5 ring-1 ring-amber-400/25 shadow-lg flex flex-col justify-between space-y-4 tabular-nums">
           <div className="space-y-2.5 text-sm">
-            <div className="flex items-center gap-1.5 text-amber-400 text-xs font-semibold uppercase tracking-wide">
+            <div className="flex items-center gap-1.5 text-amber-400 text-xs font-semibold uppercase tracking-wider">
               <Sparkles className="w-3.5 h-3.5" />
               Resultado en vivo
             </div>
@@ -255,7 +325,7 @@ export function CotizadorView({
               <span>Precio Neto (sin IVA)</span>
               <span>{formatCLP(liveCalc.precioSinIva)}</span>
             </div>
-            <div className="pt-2 border-t border-stone-700 flex justify-between items-baseline">
+            <div className="pt-2.5 border-t border-stone-800 flex justify-between items-baseline">
               <span className="text-xs text-stone-400">Sugerido con IVA</span>
               <span className="text-2xl font-bold text-amber-400">
                 {formatCLP(liveCalc.precioSugerido)}
@@ -267,27 +337,27 @@ export function CotizadorView({
           </div>
 
           <div className="space-y-2">
-            <button
+            <UiverseGoldButton
               type="submit"
               disabled={!descripcion.trim() || saving}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-semibold py-2.5 text-sm transition cursor-pointer disabled:opacity-50"
+              className="w-full py-2.5 text-sm"
             >
               <Save className="w-4 h-4" />
               {saving ? "Guardando..." : "Guardar Cotización"}
-            </button>
+            </UiverseGoldButton>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => downloadQuotePDF(currentPayload, config)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 py-2 text-xs font-medium cursor-pointer"
+                onClick={() => void downloadQuotePDF(currentPayload, config)}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 py-2 text-xs font-medium transition cursor-pointer"
               >
-                <FileDown className="w-3.5 h-3.5" />
-                PDF
+                <FileDown className="w-3.5 h-3.5 text-amber-400" />
+                PDF con Logo
               </button>
               <button
                 type="button"
                 onClick={() => copyWhatsApp("live", currentPayload)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 py-2 text-xs font-medium cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 py-2 text-xs font-medium transition cursor-pointer"
               >
                 {copiedId === "live" ? (
                   <>
@@ -297,7 +367,7 @@ export function CotizadorView({
                 ) : (
                   <>
                     <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
-                    WhatsApp
+                    Copiar WA
                   </>
                 )}
               </button>
@@ -309,7 +379,7 @@ export function CotizadorView({
       {/* Historial de cotizaciones */}
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <h3 className="text-sm font-bold text-stone-900">
+          <h3 className="text-sm font-semibold text-stone-900">
             Cotizaciones Guardadas ({filteredQuotes.length})
           </h3>
           <div className="relative w-full sm:w-72">
@@ -324,10 +394,10 @@ export function CotizadorView({
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+        <div className="lalu-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left tabular-nums">
-              <thead className="bg-stone-50 border-b border-stone-200 text-xs uppercase text-stone-500">
+              <thead className="bg-[#FAF8F5] border-b border-stone-200 text-[11px] uppercase tracking-wide text-stone-500">
                 <tr>
                   <th className="px-4 py-3">Descripción / Proyecto</th>
                   <th className="px-4 py-3 text-right">Materiales</th>
@@ -348,7 +418,7 @@ export function CotizadorView({
                     config
                   );
                   return (
-                    <tr key={q.id} className="hover:bg-stone-50/70">
+                    <tr key={q.id} className="hover:bg-[#FAF8F5]/80 transition-colors">
                       <td className="px-4 py-3">
                         <div className="font-medium text-stone-900">{q.descripcion}</div>
                         <div className="flex flex-wrap gap-1.5 mt-0.5">
@@ -358,12 +428,12 @@ export function CotizadorView({
                             </span>
                           )}
                           {q.pieza_unica && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-medium">
                               Pieza Única
                             </span>
                           )}
                           {q.madera_rescatada && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-medium">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-medium">
                               Madera Rescatada
                             </span>
                           )}
@@ -386,17 +456,17 @@ export function CotizadorView({
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => downloadQuotePDF(q, config)}
-                            className="p-1.5 rounded-lg text-stone-600 hover:bg-stone-100 cursor-pointer"
-                            title="Descargar PDF"
+                            onClick={() => void downloadQuotePDF(q, config)}
+                            className="p-1.5 rounded-lg text-stone-600 hover:bg-stone-100 transition cursor-pointer"
+                            title="Descargar PDF con logo y datos bancarios"
                           >
                             <FileDown className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
                             onClick={() => copyWhatsApp(q.id, q)}
-                            className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 cursor-pointer"
-                            title="Copiar para WhatsApp"
+                            className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 transition cursor-pointer"
+                            title="Copiar resumen para WhatsApp"
                           >
                             {copiedId === q.id ? (
                               <Check className="w-4 h-4" />
@@ -407,7 +477,7 @@ export function CotizadorView({
                           <button
                             type="button"
                             onClick={() => deleteCotizacion(q.id)}
-                            className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
+                            className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition cursor-pointer"
                             title="Eliminar"
                           >
                             <Trash2 className="w-4 h-4" />

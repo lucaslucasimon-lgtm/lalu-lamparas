@@ -11,8 +11,10 @@ import {
   LogOut,
   Cloud,
   HardDrive,
+  MessageCircle,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { getWhatsAppChatUrl } from "@/lib/export";
 import type { PiezaMadera } from "@/lib/types";
 import { AuthGate } from "./AuthGate";
 import { ConfigModal } from "./ConfigModal";
@@ -24,7 +26,11 @@ import { ClientesMaderaView } from "./ClientesMaderaView";
 
 type TabKey = "cotizador" | "lamparas" | "madera" | "componentes" | "clientes";
 
-const TABS: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+const TABS: Array<{
+  key: TabKey;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
   { key: "cotizador", label: "Cotizador", icon: Calculator },
   { key: "lamparas", label: "Armador Lámparas", icon: LampCeiling },
   { key: "madera", label: "Madera", icon: Trees },
@@ -45,6 +51,7 @@ function AppShell() {
     clientesMadera,
   } = useStore();
   const [activeTab, setActiveTab] = useState<TabKey>("cotizador");
+  const [showConfig, setShowConfig] = useState(false);
 
   const tabCounts: Partial<Record<TabKey, number>> = {
     cotizador: cotizaciones.length,
@@ -52,13 +59,15 @@ function AppShell() {
     componentes: componentes.length,
     clientes: clientesMadera.length,
   };
-  const [showConfig, setShowConfig] = useState(false);
 
   const [incomingPiezas, setIncomingPiezas] = useState<PiezaMadera[]>([]);
   const [incomingQuote, setIncomingQuote] = useState<{
     descripcion: string;
     cliente_nombre: string;
     costo_materiales: number;
+    horas?: number;
+    pieza_unica?: boolean;
+    madera_rescatada?: boolean;
     lampara_id?: string;
     notas: string;
   } | null>(null);
@@ -69,30 +78,44 @@ function AppShell() {
   } | null>(null);
 
   return (
-    <div className="min-h-screen bg-[#f6f4f0] text-stone-900 flex flex-col">
-      {/* Header */}
-      <header className="sticky top-0 z-30 bg-gradient-to-b from-stone-900 to-stone-950 text-stone-100 border-b border-stone-800/80 shadow-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+    <div className="min-h-screen bg-[#FAF8F5] text-stone-900 flex flex-col">
+      {/* Header Editorial Light Luxury */}
+      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-stone-200/80 shadow-[0_1px_3px_rgba(20,18,16,0.04)]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-18 py-2.5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/20 ring-1 ring-amber-400/30 text-amber-400 flex items-center justify-center shadow-inner">
-              <LampCeiling className="w-5 h-5" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo-lalu.png"
+              alt="Logo Lalú Lámparas"
+              className="w-11 h-11 object-contain"
+            />
             <div>
-              <div className="font-bold text-base leading-tight tracking-tight">
+              <div className="font-bold text-base leading-tight tracking-tight text-stone-950">
                 Lalú Lámparas
               </div>
-              <div className="text-[11px] text-stone-400">
-                Cotizador, Madera & Pedidos
+              <div className="text-[11px] text-stone-500">
+                Taller de Iluminación & Madera a Pedido
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
+            <a
+              href={getWhatsAppChatUrl()}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/80 px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
+              title="Iniciar conversación en WhatsApp (+56 9 2227 8249)"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
+              <span className="hidden md:inline">WhatsApp</span>
+            </a>
+
             <span
-              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium ${
+              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-medium border ${
                 isCloud
-                  ? "bg-emerald-500/15 text-emerald-300"
-                  : "bg-amber-500/15 text-amber-300"
+                  ? "bg-stone-50 text-emerald-700 border-stone-200"
+                  : "bg-amber-50 text-amber-800 border-amber-200"
               }`}
               title={
                 isCloud
@@ -101,13 +124,13 @@ function AppShell() {
               }
             >
               {isCloud ? <Cloud className="w-3.5 h-3.5" /> : <HardDrive className="w-3.5 h-3.5" />}
-              {isCloud ? "Nube (Supabase)" : "Modo Local"}
+              {isCloud ? "Nube" : "Local"}
             </span>
 
             <button
               type="button"
               onClick={() => setShowConfig(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 px-3 py-1.5 text-xs font-medium text-stone-200 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 hover:bg-stone-200/80 px-3 py-1.5 text-xs font-medium text-stone-700 transition cursor-pointer"
             >
               <Settings className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Configuración</span>
@@ -117,7 +140,7 @@ function AppShell() {
               <button
                 type="button"
                 onClick={signOut}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 px-3 py-1.5 text-xs font-medium text-stone-300 cursor-pointer"
+                className="inline-flex items-center justify-center rounded-full bg-stone-100 hover:bg-stone-200/80 p-2 text-stone-600 transition cursor-pointer"
                 title="Cerrar sesión"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -137,20 +160,20 @@ function AppShell() {
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all duration-200 cursor-pointer ${
                   active
-                    ? "bg-amber-500 text-stone-950 font-semibold shadow-sm"
-                    : "text-stone-300 hover:bg-stone-800/80 hover:text-white"
+                    ? "bg-stone-950 text-amber-300 font-semibold shadow-sm"
+                    : "text-stone-600 hover:bg-stone-100 hover:text-stone-950"
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-3.5 h-3.5" />
                 <span>{tab.label}</span>
                 {typeof count === "number" && (
                   <span
                     className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
                       active
-                        ? "bg-stone-950/15 text-stone-950"
-                        : "bg-stone-800 text-stone-400"
+                        ? "bg-amber-400/20 text-amber-200"
+                        : "bg-stone-200/70 text-stone-600"
                     }`}
                   >
                     {count}
@@ -163,9 +186,9 @@ function AppShell() {
       </header>
 
       {/* Main content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-7">
         {error && (
-          <div className="mb-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800 flex items-center justify-between gap-3">
+          <div className="mb-5 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800 flex items-center justify-between gap-3">
             <span>Error de sincronización: {error}</span>
             <button
               type="button"
@@ -176,6 +199,7 @@ function AppShell() {
             </button>
           </div>
         )}
+
         {activeTab === "cotizador" && (
           <CotizadorView
             incomingQuote={incomingQuote}

@@ -2,6 +2,44 @@ import { jsPDF } from "jspdf";
 import { calcCotizacion, formatCLP } from "./calculations";
 import type { ClienteMadera, Cotizacion, LaluConfig } from "./types";
 
+export const LALU_CONTACT = {
+  brand: "Lalú Lámparas",
+  razonSocial: "Ohlalu SpA",
+  rut: "77.614.558-0",
+  banco: "Banco de Chile",
+  tipoCuenta: "Cuenta Vista",
+  numeroCuenta: "00-038-56263-27",
+  email: "lalulamparas@gmail.com",
+  whatsappNumber: "56922278249",
+  whatsappDisplay: "+56 9 2227 8249",
+} as const;
+
+export function getWhatsAppChatUrl(extraMessage?: string): string {
+  const base = extraMessage ? `Hola Lalú, ${extraMessage}` : "Hola Lalú";
+  return `https://wa.me/${LALU_CONTACT.whatsappNumber}?text=${encodeURIComponent(base)}`;
+}
+
+let cachedLogoDataUrl: string | null = null;
+
+async function getLogoDataUrl(): Promise<string | null> {
+  if (cachedLogoDataUrl) return cachedLogoDataUrl;
+  try {
+    const res = await fetch("/logo-lalu.png");
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error("logo read error"));
+      reader.readAsDataURL(blob);
+    });
+    cachedLogoDataUrl = dataUrl;
+    return dataUrl;
+  } catch {
+    return null;
+  }
+}
+
 export function buildWhatsAppQuoteMessage(
   quote: Pick<
     Cotizacion,
@@ -24,8 +62,8 @@ export function buildWhatsAppQuoteMessage(
   );
 
   const saludo = quote.cliente_nombre
-    ? `Hola ${quote.cliente_nombre}! Te comparto la cotización de *Lalú Lámparas*:`
-    : `Hola! Te comparto la cotización de *Lalú Lámparas*:`;
+    ? `Hola ${quote.cliente_nombre}! Te comparto la cotización de *${LALU_CONTACT.brand}*:`
+    : `Hola! Te comparto la cotización de *${LALU_CONTACT.brand}*:`;
 
   const tags: string[] = [];
   if (quote.pieza_unica) tags.push("Pieza única a pedido");
@@ -42,13 +80,19 @@ export function buildWhatsAppQuoteMessage(
     `🧾 *IVA (${Math.round(config.iva * 100)}%):* ${formatCLP(res.precioConIva - res.precioSinIva)}`,
     `✅ *Total Final (con IVA):* *${formatCLP(res.precioSugerido)}*`,
     "",
-    "_Cotización válida por 15 días. Para confirmar el pedido se solicita un 50% de abono._",
+    "🏦 *Datos para transferencia (50% abono):*",
+    `${LALU_CONTACT.razonSocial} · RUT ${LALU_CONTACT.rut}`,
+    `${LALU_CONTACT.banco} · ${LALU_CONTACT.tipoCuenta}`,
+    `N° ${LALU_CONTACT.numeroCuenta}`,
+    `Correo: ${LALU_CONTACT.email}`,
+    "",
+    `_Cotización válida por 15 días. WhatsApp: ${LALU_CONTACT.whatsappDisplay}_`,
   ];
 
   return lines.join("\n");
 }
 
-export function downloadQuotePDF(
+export async function downloadQuotePDF(
   quote: Pick<
     Cotizacion,
     | "descripcion"
@@ -70,56 +114,71 @@ export function downloadQuotePDF(
   );
 
   const doc = new jsPDF();
+  const logoDataUrl = await getLogoDataUrl();
   const fecha = new Date().toLocaleDateString("es-CL", {
     year: "numeric",
     month: "long",
     day: "numeric",
   });
 
-  // Header band (warm walnut/amber tone)
-  doc.setFillColor(41, 37, 36); // stone-800
-  doc.rect(0, 0, 210, 38, "F");
+  // Warm ivory editorial header so the black+gold Lalú logo shines
+  doc.setFillColor(250, 248, 245); // #FAF8F5
+  doc.rect(0, 0, 210, 44, "F");
 
-  doc.setTextColor(251, 191, 36); // amber-400
+  // Thin gold bottom accent bar
+  doc.setFillColor(234, 179, 8); // amber/gold #EAB308
+  doc.rect(0, 44, 210, 1.5, "F");
+
+  if (logoDataUrl) {
+    doc.addImage(logoDataUrl, "PNG", 16, 7, 30, 30);
+  }
+
+  const titleX = logoDataUrl ? 52 : 18;
+  doc.setTextColor(20, 18, 16);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(22);
-  doc.text("LALÚ LÁMPARAS", 18, 19);
+  doc.setFontSize(20);
+  doc.text("LALÚ LÁMPARAS", titleX, 20);
 
-  doc.setTextColor(231, 229, 228); // stone-200
+  doc.setTextColor(120, 113, 108);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.text("Iluminación Artesanal & Madera a Pedido", 18, 27);
+  doc.setFontSize(9.5);
+  doc.text("Iluminación Artesanal & Madera a Pedido", titleX, 27);
+  doc.text(`${LALU_CONTACT.email}  ·  ${LALU_CONTACT.whatsappDisplay}`, titleX, 33);
 
-  doc.setFontSize(10);
-  doc.text(`Fecha: ${fecha}`, 192, 19, { align: "right" });
-  doc.text("COTIZACIÓN", 192, 27, { align: "right" });
+  doc.setTextColor(20, 18, 16);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(11);
+  doc.text("COTIZACIÓN", 192, 20, { align: "right" });
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9.5);
+  doc.setTextColor(120, 113, 108);
+  doc.text(fecha, 192, 27, { align: "right" });
 
   // Client & Project info
-  doc.setTextColor(28, 25, 23);
-  let y = 54;
+  let y = 60;
 
   if (quote.cliente_nombre) {
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
+    doc.setFontSize(9);
     doc.setTextColor(120, 113, 108);
     doc.text("CLIENTE", 18, y);
     y += 6;
     doc.setFont("helvetica", "normal");
     doc.setFontSize(13);
-    doc.setTextColor(28, 25, 23);
+    doc.setTextColor(20, 18, 16);
     doc.text(quote.cliente_nombre, 18, y);
     y += 12;
   }
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
+  doc.setFontSize(9);
   doc.setTextColor(120, 113, 108);
   doc.text("DESCRIPCIÓN DEL PROYECTO", 18, y);
   y += 7;
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(14);
-  doc.setTextColor(28, 25, 23);
+  doc.setTextColor(20, 18, 16);
   const descLines = doc.splitTextToSize(quote.descripcion || "Lámpara artesanal", 174);
   doc.text(descLines, 18, y);
   y += descLines.length * 7 + 4;
@@ -131,7 +190,7 @@ export function downloadQuotePDF(
   if (extras.length > 0) {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(10);
-    doc.setTextColor(180, 83, 9); // amber-700
+    doc.setTextColor(180, 83, 9);
     doc.text(`• ${extras.join("   • ")}`, 18, y);
     y += 8;
   }
@@ -140,16 +199,16 @@ export function downloadQuotePDF(
     doc.setFont("helvetica", "normal");
     doc.setFontSize(10);
     doc.setTextColor(87, 83, 78);
-    const notesLines = doc.splitTextToSize(`Notas: ${quote.notas}`, 174);
+    const notesLines = doc.splitTextToSize(`Detalle: ${quote.notas}`, 174);
     doc.text(notesLines, 18, y);
-    y += notesLines.length * 5 + 8;
+    y += notesLines.length * 5.5 + 8;
   } else {
     y += 6;
   }
 
-  // Summary box
-  doc.setDrawColor(214, 211, 209);
-  doc.setFillColor(250, 250, 249);
+  // Price summary box
+  doc.setDrawColor(231, 226, 216);
+  doc.setFillColor(250, 248, 245);
   doc.roundedRect(18, y, 174, 52, 3, 3, "FD");
 
   let boxY = y + 14;
@@ -164,27 +223,71 @@ export function downloadQuotePDF(
   doc.text(formatCLP(res.precioConIva - res.precioSinIva), 184, boxY, { align: "right" });
 
   boxY += 6;
-  doc.setDrawColor(214, 211, 209);
+  doc.setDrawColor(231, 226, 216);
   doc.line(26, boxY, 184, boxY);
 
   boxY += 11;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(14);
-  doc.setTextColor(28, 25, 23);
+  doc.setTextColor(20, 18, 16);
   doc.text("TOTAL A PAGAR (IVA incluido)", 26, boxY);
   doc.setTextColor(180, 83, 9);
   doc.text(formatCLP(res.precioSugerido), 184, boxY, { align: "right" });
 
+  // Bank details card
+  y += 64;
+  doc.setDrawColor(231, 226, 216);
+  doc.setFillColor(255, 255, 255);
+  doc.roundedRect(18, y, 174, 54, 3, 3, "FD");
+
+  let bankY = y + 11;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(180, 83, 9);
+  doc.text("DATOS BANCARIOS PARA TRANSFERENCIA", 26, bankY);
+
+  bankY += 8;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10.5);
+  doc.setTextColor(20, 18, 16);
+  doc.text(`${LALU_CONTACT.razonSocial}   ·   RUT ${LALU_CONTACT.rut}`, 26, bankY);
+
+  bankY += 7;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.setTextColor(68, 64, 60);
+  doc.text(`${LALU_CONTACT.banco}  —  ${LALU_CONTACT.tipoCuenta}`, 26, bankY);
+
+  bankY += 7;
+  doc.text(`Cuenta N°: ${LALU_CONTACT.numeroCuenta}`, 26, bankY);
+
+  bankY += 7;
+  doc.text(`Comprobante a: ${LALU_CONTACT.email}`, 26, bankY);
+
+  // WhatsApp direct button inside PDF
+  y += 64;
+  doc.setFillColor(22, 163, 74); // emerald-600
+  doc.roundedRect(18, y, 86, 11, 2.5, 2.5, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.text(`Escribir por WhatsApp (${LALU_CONTACT.whatsappDisplay})`, 61, y + 7, {
+    align: "center",
+  });
+  doc.link(18, y, 86, 11, {
+    url: getWhatsAppChatUrl(`tengo una consulta sobre la cotización: ${quote.descripcion}`),
+  });
+
   // Footer
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
+  doc.setFontSize(8.5);
   doc.setTextColor(120, 113, 108);
   doc.text(
     "Cotización válida por 15 días. Para iniciar fabricación se solicita 50% de abono.",
     18,
-    275
+    280
   );
-  doc.text("Lalú Lámparas", 192, 275, { align: "right" });
+  doc.text(LALU_CONTACT.brand, 192, 280, { align: "right" });
 
   const safeName = (quote.descripcion || "cotizacion")
     .toLowerCase()
@@ -196,7 +299,7 @@ export function downloadQuotePDF(
 export function buildWhatsAppWoodClientMessage(cliente: ClienteMadera): string {
   const saldo = Math.max(0, cliente.precio_cotizado - cliente.abono);
   return [
-    `Hola ${cliente.nombre}! Te comparto el resumen de tu pedido de madera a medida en *Lalú Lámparas*:`,
+    `Hola ${cliente.nombre}! Te comparto el resumen de tu pedido de madera a medida en *${LALU_CONTACT.brand}*:`,
     "",
     `🪵 *Madera:* ${cliente.tipo_madera || "Por definir"}`,
     `📐 *Medidas:* ${cliente.medidas || "Por definir"}`,
@@ -205,6 +308,11 @@ export function buildWhatsAppWoodClientMessage(cliente: ClienteMadera): string {
     `💵 *Precio Cotizado:* ${formatCLP(cliente.precio_cotizado)}`,
     `✅ *Abono registrado:* ${formatCLP(cliente.abono)}`,
     `⏳ *Saldo pendiente:* ${formatCLP(saldo)}`,
+    "",
+    "🏦 *Datos bancarios:*",
+    `${LALU_CONTACT.razonSocial} · RUT ${LALU_CONTACT.rut}`,
+    `${LALU_CONTACT.banco} · ${LALU_CONTACT.tipoCuenta} N° ${LALU_CONTACT.numeroCuenta}`,
+    LALU_CONTACT.email,
     ...(cliente.notas ? ["", `📝 *Notas:* ${cliente.notas}`] : []),
   ].join("\n");
 }

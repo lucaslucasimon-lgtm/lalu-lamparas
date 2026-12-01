@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { LampCeiling, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { UiverseLoader } from "./ui/UiverseControls";
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { isCloud, user, loading, signIn, signUp } = useStore();
@@ -15,11 +16,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-stone-50 text-stone-600">
-        <div className="flex items-center gap-3 text-sm font-medium">
-          <LampCeiling className="w-5 h-5 text-amber-600 animate-pulse" />
-          Cargando Lalú Lámparas...
-        </div>
+      <div className="min-h-screen flex items-center justify-center bg-[#FAF8F5]">
+        <UiverseLoader />
       </div>
     );
   }
@@ -48,14 +46,17 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-stone-100 p-4">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-lg border border-stone-200 p-8">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-700 flex items-center justify-center">
-            <LampCeiling className="w-6 h-6" />
-          </div>
+    <div className="min-h-screen flex items-center justify-center bg-[#FAF8F5] p-4">
+      <div className="w-full max-w-md lalu-card p-8">
+        <div className="flex flex-col items-center text-center gap-2 mb-7">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo-lalu.png"
+            alt="Logo Lalú Lámparas"
+            className="w-20 h-20 object-contain"
+          />
           <div>
-            <h1 className="text-xl font-bold text-stone-900">Lalú Lámparas</h1>
+            <h1 className="text-xl font-bold tracking-tight text-stone-950">Lalú Lámparas</h1>
             <p className="text-xs text-stone-500">Taller, Cotizador & Madera a Pedido</p>
           </div>
         </div>

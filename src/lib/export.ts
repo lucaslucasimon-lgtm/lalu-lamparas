@@ -299,10 +299,10 @@ export async function downloadQuotePDF(
 export function buildWhatsAppWoodClientMessage(cliente: ClienteMadera): string {
   const saldo = Math.max(0, cliente.precio_cotizado - cliente.abono);
   return [
-    `Hola ${cliente.nombre}! Te comparto el resumen de tu pedido de madera a medida en *${LALU_CONTACT.brand}*:`,
+    `Hola ${cliente.nombre}! Te comparto el estado de tu pedido en *${LALU_CONTACT.brand}*:`,
     "",
-    `🪵 *Madera:* ${cliente.tipo_madera || "Por definir"}`,
-    `📐 *Medidas:* ${cliente.medidas || "Por definir"}`,
+    `💡 *Pedido / Lámpara:* ${cliente.tipo_madera || "Por definir"}`,
+    `📝 *Detalle:* ${cliente.medidas || "—"}`,
     `📌 *Estado:* ${cliente.estado}`,
     "",
     `💵 *Precio Cotizado:* ${formatCLP(cliente.precio_cotizado)}`,

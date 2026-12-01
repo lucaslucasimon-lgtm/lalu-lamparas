@@ -7,17 +7,11 @@ import {
   Save,
   Calculator,
   LampCeiling,
-  Trees,
   Sparkles,
   CheckCircle2,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
-import {
-  calcCotizacion,
-  calcPiezaMadera,
-  calcTablaStats,
-  formatCLP,
-} from "@/lib/calculations";
+import { calcCotizacion, formatCLP } from "@/lib/calculations";
 import type { Lampara, LamparaItem, PiezaMadera } from "@/lib/types";
 import { UiverseGoldButton, UiverseSwitch } from "./ui/UiverseControls";
 
@@ -43,7 +37,6 @@ export function LamparaBuilderView({
 }: LamparaBuilderViewProps) {
   const {
     componentes,
-    tablas,
     lamparas,
     config,
     addLampara,
@@ -57,19 +50,9 @@ export function LamparaBuilderView({
   const [items, setItems] = useState<LamparaItem[]>([]);
   const [piezasMadera, setPiezasMadera] = useState<PiezaMadera[]>([]);
 
-  // Selector de componentes
   const [selectedCompId, setSelectedCompId] = useState("");
   const [compQty, setCompQty] = useState("1");
 
-  // Calculadora inline de madera (enlazada a las tablas guardadas)
-  const [selectedTablaId, setSelectedTablaId] = useState(tablas[0]?.id ?? "");
-  const [woodName, setWoodName] = useState("Cuerpo lámpara");
-  const [woodQty, setWoodQty] = useState("1");
-  const [woodEsp, setWoodEsp] = useState("6");
-  const [woodAnc, setWoodAnc] = useState("6");
-  const [woodLar, setWoodLar] = useState("120");
-
-  // Parámetros rápidos de cotización enlazada
   const [horas, setHoras] = useState("8");
   const [piezaUnica, setPiezaUnica] = useState(false);
   const [maderaRescatada, setMaderaRescatada] = useState(false);
@@ -83,28 +66,6 @@ export function LamparaBuilderView({
       onClearIncomingPiezas();
     }
   }, [incomingPiezas, onClearIncomingPiezas]);
-
-  const activeTabla = tablas.find((t) => t.id === selectedTablaId) ?? tablas[0];
-  const tablaStats = useMemo(
-    () =>
-      activeTabla
-        ? calcTablaStats(activeTabla)
-        : { espesorCm: 0, anchoCm: 0, largoCm: 0, volumenTotalCm3: 0, costoPorCm3: 0 },
-    [activeTabla]
-  );
-
-  const woodPreview = useMemo(
-    () =>
-      calcPiezaMadera(
-        Number(woodQty) || 0,
-        Number(woodEsp) || 0,
-        Number(woodAnc) || 0,
-        Number(woodLar) || 0,
-        tablaStats.costoPorCm3,
-        config.iva
-      ),
-    [woodQty, woodEsp, woodAnc, woodLar, tablaStats.costoPorCm3, config.iva]
-  );
 
   const totalComponentes = items.reduce((acc, i) => acc + i.subtotal, 0);
   const totalMadera = piezasMadera.reduce((acc, p) => acc + p.costo_con_iva, 0);
@@ -140,28 +101,6 @@ export function LamparaBuilderView({
     ]);
     setSelectedCompId("");
     setCompQty("1");
-  };
-
-  const handleAddWoodInline = () => {
-    const qty = Math.max(1, Number(woodQty) || 1);
-    const e = Number(woodEsp) || 0;
-    const a = Number(woodAnc) || 0;
-    const l = Number(woodLar) || 0;
-    if (e <= 0 || a <= 0 || l <= 0) return;
-
-    const calc = calcPiezaMadera(qty, e, a, l, tablaStats.costoPorCm3, config.iva);
-    setPiezasMadera((prev) => [
-      ...prev,
-      {
-        id: crypto.randomUUID(),
-        nombre: woodName.trim() || "Madera",
-        cantidad: qty,
-        espesor_cm: e,
-        ancho_cm: a,
-        largo_cm: l,
-        ...calc,
-      },
-    ]);
   };
 
   const updateItemQty = (id: string, qty: number) => {
@@ -254,7 +193,7 @@ export function LamparaBuilderView({
             Armador de Lámparas
           </h2>
           <p className="text-sm text-stone-500">
-            Enlaza componentes, calcula tu madera aquí mismo y genera la cotización sin copiar ni pegar.
+            Suma tus componentes y las piezas enviadas desde Madera, y genera la cotización sin copiar ni pegar.
           </p>
         </div>
         {savedNotice && (
@@ -266,10 +205,8 @@ export function LamparaBuilderView({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Columna principal */}
         <div className="lg:col-span-2 space-y-5">
-          {/* Datos básicos */}
-          <div className="lalu-card p-5 space-y-4">
+          <div className="lalu-card p-5 space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-xs font-medium text-stone-600 mb-1">
@@ -309,10 +246,10 @@ export function LamparaBuilderView({
               </div>
             </div>
 
-            {/* 1. Componentes */}
+            {/* 1. Selector de componentes */}
             <div className="p-4 rounded-xl bg-[#FAF8F5] border border-stone-200/80 space-y-2.5">
               <label className="block text-xs font-semibold text-stone-800 uppercase tracking-wide">
-                1. Componentes Eléctricos y Accesorios
+                1. Agregar Componentes Eléctricos y Accesorios
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <select
@@ -348,95 +285,7 @@ export function LamparaBuilderView({
               </div>
             </div>
 
-            {/* 2. Madera integrada en 1 paso */}
-            <div className="p-4 rounded-xl bg-amber-50/50 border border-amber-200/70 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 uppercase tracking-wide">
-                  <Trees className="w-4 h-4 text-amber-600" />
-                  2. Agregar Corte de Madera como Componente (cm)
-                </div>
-                <select
-                  value={activeTabla?.id ?? ""}
-                  onChange={(e) => setSelectedTablaId(e.target.value)}
-                  className="rounded-lg border border-amber-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-800"
-                  title="Tabla de referencia usada para valorizar por cm³"
-                >
-                  {tablas.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      Ref: {t.nombre}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
-                <div className="col-span-2">
-                  <label className="block text-[11px] text-stone-600 mb-0.5">Pieza</label>
-                  <input
-                    value={woodName}
-                    onChange={(e) => setWoodName(e.target.value)}
-                    className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-stone-600 mb-0.5">Cant.</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={woodQty}
-                    onChange={(e) => setWoodQty(e.target.value)}
-                    className="w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-right tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-stone-600 mb-0.5">Esp. (cm)</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={woodEsp}
-                    onChange={(e) => setWoodEsp(e.target.value)}
-                    className="w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-right tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-stone-600 mb-0.5">Ancho (cm)</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={woodAnc}
-                    onChange={(e) => setWoodAnc(e.target.value)}
-                    className="w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-right tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-stone-600 mb-0.5">Largo (cm)</label>
-                  <input
-                    type="number"
-                    step="1"
-                    value={woodLar}
-                    onChange={(e) => setWoodLar(e.target.value)}
-                    className="w-full rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-xs text-right tabular-nums"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-xs text-amber-900 tabular-nums">
-                  Valor estimado corte (c/IVA):{" "}
-                  <strong>{formatCLP(woodPreview.costo_con_iva)}</strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={handleAddWoodInline}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 text-xs font-medium transition cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Agregar a la Lista
-                </button>
-              </div>
-            </div>
-
-            {/* Lista unificada de materiales (Componentes + Piezas de Madera) */}
+            {/* Lista unificada de materiales (Piezas desde Madera + Componentes) */}
             {(items.length > 0 || piezasMadera.length > 0) && (
               <div className="overflow-x-auto rounded-xl border border-stone-200/80">
                 <table className="w-full text-sm text-left tabular-nums">
@@ -532,12 +381,12 @@ export function LamparaBuilderView({
               </div>
             )}
 
-            {/* 3. Cotización instantánea enlazada */}
+            {/* 2. Enlace directo al Cotizador */}
             <div className="rounded-2xl bg-stone-950 text-stone-100 p-5 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-amber-400 text-xs font-semibold uppercase tracking-wider">
                   <Sparkles className="w-4 h-4" />
-                  3. Enlace Directo al Cotizador
+                  2. Enlace Directo al Cotizador
                 </div>
                 <div className="text-xs text-stone-400 tabular-nums">
                   Materiales: {formatCLP(totalComponentes)} comp. + {formatCLP(totalMadera)} madera ={" "}
@@ -620,13 +469,11 @@ export function LamparaBuilderView({
 
         {/* Columna derecha: Lámparas guardadas */}
         <div className="lalu-card p-5 space-y-4 h-fit">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <LampCeiling className="w-4 h-4 text-amber-600" />
-              <h3 className="text-sm font-semibold text-stone-900">
-                Lámparas Guardadas ({lamparas.length})
-              </h3>
-            </div>
+          <div className="flex items-center gap-2">
+            <LampCeiling className="w-4 h-4 text-amber-600" />
+            <h3 className="text-sm font-semibold text-stone-900">
+              Lámparas Guardadas ({lamparas.length})
+            </h3>
           </div>
           {lamparas.length === 0 ? (
             <p className="text-xs text-stone-400 py-8 text-center">

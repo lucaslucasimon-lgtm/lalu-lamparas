@@ -11,10 +11,8 @@ import {
   LogOut,
   Cloud,
   HardDrive,
-  MessageCircle,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { getWhatsAppChatUrl } from "@/lib/export";
 import type { PiezaMadera } from "@/lib/types";
 import { AuthGate } from "./AuthGate";
 import { ConfigModal } from "./ConfigModal";
@@ -35,7 +33,7 @@ const TABS: Array<{
   { key: "lamparas", label: "Armador Lámparas", icon: LampCeiling },
   { key: "madera", label: "Madera", icon: Trees },
   { key: "componentes", label: "Componentes", icon: Package },
-  { key: "clientes", label: "Clientes Madera", icon: Users },
+  { key: "clientes", label: "Clientes", icon: Users },
 ];
 
 function AppShell() {
@@ -71,11 +69,6 @@ function AppShell() {
     lampara_id?: string;
     notas: string;
   } | null>(null);
-  const [incomingClienteMadera, setIncomingClienteMadera] = useState<{
-    tipo_madera: string;
-    medidas: string;
-    costo_calculado: number;
-  } | null>(null);
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-stone-900 flex flex-col">
@@ -100,17 +93,6 @@ function AppShell() {
           </div>
 
           <div className="flex items-center gap-2">
-            <a
-              href={getWhatsAppChatUrl()}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/80 px-3 py-1.5 text-xs font-semibold transition cursor-pointer"
-              title="Iniciar conversación en WhatsApp (+56 9 2227 8249)"
-            >
-              <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
-              <span className="hidden md:inline">WhatsApp</span>
-            </a>
-
             <span
               className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-medium border ${
                 isCloud
@@ -224,21 +206,12 @@ function AppShell() {
               setIncomingPiezas(piezas);
               setActiveTab("lamparas");
             }}
-            onCreateClienteMadera={(prefill) => {
-              setIncomingClienteMadera(prefill);
-              setActiveTab("clientes");
-            }}
           />
         )}
 
         {activeTab === "componentes" && <ComponentesView />}
 
-        {activeTab === "clientes" && (
-          <ClientesMaderaView
-            incomingPrefill={incomingClienteMadera}
-            onClearIncomingPrefill={() => setIncomingClienteMadera(null)}
-          />
-        )}
+        {activeTab === "clientes" && <ClientesMaderaView />}
       </main>
 
       {showConfig && <ConfigModal onClose={() => setShowConfig(false)} />}

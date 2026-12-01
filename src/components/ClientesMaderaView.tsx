@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Plus,
   Search,
@@ -16,15 +16,6 @@ import { formatCLP } from "@/lib/calculations";
 import { buildWhatsAppWoodClientMessage } from "@/lib/export";
 import type { ClienteMadera, EstadoPedidoMadera } from "@/lib/types";
 
-interface ClientesMaderaViewProps {
-  incomingPrefill: {
-    tipo_madera: string;
-    medidas: string;
-    costo_calculado: number;
-  } | null;
-  onClearIncomingPrefill: () => void;
-}
-
 const ESTADOS: EstadoPedidoMadera[] = [
   "Por cotizar",
   "Aprobado",
@@ -39,10 +30,7 @@ const ESTADO_STYLE: Record<EstadoPedidoMadera, string> = {
   Entregado: "bg-emerald-50 text-emerald-700 border-emerald-200",
 };
 
-export function ClientesMaderaView({
-  incomingPrefill,
-  onClearIncomingPrefill,
-}: ClientesMaderaViewProps) {
+export function ClientesMaderaView() {
   const {
     clientesMadera,
     addClienteMadera,
@@ -68,20 +56,6 @@ export function ClientesMaderaView({
     estado: "Por cotizar" as EstadoPedidoMadera,
     notas: "",
   });
-
-  useEffect(() => {
-    if (incomingPrefill) {
-      setForm((prev) => ({
-        ...prev,
-        tipo_madera: incomingPrefill.tipo_madera,
-        medidas: incomingPrefill.medidas,
-        costo_calculado: String(incomingPrefill.costo_calculado),
-      }));
-      setShowForm(true);
-      setEditingId(null);
-      onClearIncomingPrefill();
-    }
-  }, [incomingPrefill, onClearIncomingPrefill]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -176,10 +150,10 @@ export function ClientesMaderaView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-stone-900">
-            Clientes de Madera a Pedido
+            Registro de Clientes
           </h2>
           <p className="text-sm text-stone-500">
-            Seguimiento de medidas, costos, abonos, saldos y estado de fabricación.
+            Historial de clientes que te han comprado o cotizado y estado de cada pedido (Por cotizar, Aprobado, En fabricación, Entregado).
           </p>
         </div>
         <button
@@ -190,7 +164,7 @@ export function ClientesMaderaView({
           className="inline-flex items-center gap-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white px-4 py-2.5 text-sm font-medium cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          Nuevo Pedido de Cliente
+          Nuevo Cliente / Pedido
         </button>
       </div>
 
@@ -218,7 +192,7 @@ export function ClientesMaderaView({
           className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm space-y-4"
         >
           <h3 className="text-sm font-bold text-stone-900">
-            {editingId ? "Editar Pedido de Cliente" : "Registrar Pedido de Madera"}
+            {editingId ? "Editar Cliente / Pedido" : "Registrar Cliente / Pedido"}
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div>
@@ -256,25 +230,25 @@ export function ClientesMaderaView({
             </div>
             <div>
               <label className="block text-xs font-medium text-stone-700 mb-1">
-                Tipo de Madera
+                Lámpara / Producto
               </label>
               <input
                 type="text"
                 value={form.tipo_madera}
                 onChange={(e) => setForm({ ...form, tipo_madera: e.target.value })}
-                placeholder="Ej: Lenga / Pino cepillado"
+                placeholder="Ej: Lámpara Colgante 1,50m"
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
               />
             </div>
             <div className="sm:col-span-2">
               <label className="block text-xs font-medium text-stone-700 mb-1">
-                Medidas / Cortes solicitados
+                Detalle del pedido / Medidas
               </label>
               <input
                 type="text"
                 value={form.medidas}
                 onChange={(e) => setForm({ ...form, medidas: e.target.value })}
-                placeholder="Ej: 2 tablas 4 x 20 x 150 cm"
+                placeholder="Ej: Luz cálida 3000K, tensores negros, 1,50m"
                 className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
               />
             </div>
@@ -363,7 +337,7 @@ export function ClientesMaderaView({
           <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Buscar cliente, @instagram o tipo de madera..."
+            placeholder="Buscar cliente, @instagram o producto..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full rounded-xl border border-stone-200 bg-white pl-9 pr-3 py-2 text-sm"
@@ -388,8 +362,8 @@ export function ClientesMaderaView({
 
       {/* Lista de tarjetas */}
       {filtered.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-stone-200 p-10 text-center text-sm text-stone-400">
-          No hay pedidos de madera registrados. Crea uno con el botón &ldquo;Nuevo Pedido de Cliente&rdquo; o desde la Calculadora de Madera.
+        <div className="lalu-card p-10 text-center text-sm text-stone-400">
+          Aún no hay clientes registrados. Crea el primero con el botón &ldquo;Nuevo Cliente / Pedido&rdquo;.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -439,11 +413,11 @@ export function ClientesMaderaView({
 
                   <div className="p-3 rounded-xl bg-stone-50 border border-stone-100 text-xs space-y-1">
                     <div>
-                      <span className="font-semibold text-stone-700">Madera:</span>{" "}
+                      <span className="font-semibold text-stone-700">Producto:</span>{" "}
                       <span className="text-stone-800">{c.tipo_madera || "—"}</span>
                     </div>
                     <div>
-                      <span className="font-semibold text-stone-700">Medidas:</span>{" "}
+                      <span className="font-semibold text-stone-700">Detalle:</span>{" "}
                       <span className="text-stone-800">{c.medidas || "—"}</span>
                     </div>
                     {c.notas && (

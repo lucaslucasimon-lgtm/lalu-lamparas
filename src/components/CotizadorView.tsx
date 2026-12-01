@@ -11,7 +11,6 @@ import {
   Sparkles,
   Landmark,
   LampCeiling,
-  ExternalLink,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { calcCotizacion, formatCLP, formatNumber } from "@/lib/calculations";
@@ -19,7 +18,6 @@ import {
   LALU_CONTACT,
   buildWhatsAppQuoteMessage,
   downloadQuotePDF,
-  getWhatsAppChatUrl,
 } from "@/lib/export";
 import { UiverseGoldButton, UiverseSwitch } from "./ui/UiverseControls";
 
@@ -156,26 +154,13 @@ export function CotizadorView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight text-stone-900">
-            Cotizador con IVA
-          </h2>
-          <p className="text-sm text-stone-500">
-            Cotizaciones con logo Lalú, datos bancarios ({LALU_CONTACT.razonSocial}) y exportación inmediata a PDF o WhatsApp.
-          </p>
-        </div>
-
-        <a
-          href={getWhatsAppChatUrl()}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-2 self-start sm:self-auto rounded-full bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 text-xs font-semibold shadow-sm transition cursor-pointer"
-        >
-          <MessageCircle className="w-4 h-4" />
-          WhatsApp Lalú ({LALU_CONTACT.whatsappDisplay})
-          <ExternalLink className="w-3 h-3 opacity-80" />
-        </a>
+      <div>
+        <h2 className="text-2xl font-semibold tracking-tight text-stone-900">
+          Cotizador con IVA
+        </h2>
+        <p className="text-sm text-stone-500">
+          Cotizaciones con logo Lalú, datos bancarios ({LALU_CONTACT.razonSocial}) y botón de WhatsApp directo dentro del PDF.
+        </p>
       </div>
 
       {/* Calculadora en vivo */}

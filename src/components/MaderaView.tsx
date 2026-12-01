@@ -28,49 +28,64 @@ export function MaderaView({ onSendToLampara }: MaderaViewProps) {
     Array<{
       id: string;
       nombre: string;
-      cantidad: number;
-      espesor_cm: number;
-      ancho_cm: number;
-      largo_cm: number;
+      cantidad: string;
+      espesor_cm: string;
+      ancho_cm: string;
+      largo_cm: string;
     }>
   >([
     {
       id: "p1",
-      nombre: "Lámpara Waldemar",
-      cantidad: 1,
-      espesor_cm: 10,
-      ancho_cm: 6,
-      largo_cm: 180,
+      nombre: "",
+      cantidad: "1",
+      espesor_cm: "",
+      ancho_cm: "",
+      largo_cm: "",
     },
   ]);
 
-  const piezasCalculadas: PiezaMadera[] = useMemo(() => {
+  const piezasCalculadas = useMemo(() => {
     return piezas.map((p) => {
+      const cantidadNum = Number(p.cantidad) || 0;
+      const espesorNum = Number(p.espesor_cm) || 0;
+      const anchoNum = Number(p.ancho_cm) || 0;
+      const largoNum = Number(p.largo_cm) || 0;
       const calc = calcPiezaMadera(
-        p.cantidad,
-        p.espesor_cm,
-        p.ancho_cm,
-        p.largo_cm,
+        cantidadNum,
+        espesorNum,
+        anchoNum,
+        largoNum,
         REFERENCIA_ASERRADERO.costoPorCm3,
         config.iva
       );
-      return { ...p, ...calc };
+      return {
+        raw: p,
+        pieza: {
+          id: p.id,
+          nombre: p.nombre.trim() || "Madera",
+          cantidad: cantidadNum,
+          espesor_cm: espesorNum,
+          ancho_cm: anchoNum,
+          largo_cm: largoNum,
+          ...calc,
+        } satisfies PiezaMadera,
+      };
     });
   }, [piezas, config.iva]);
 
-  const totalNeto = piezasCalculadas.reduce((acc, p) => acc + p.costo_neto, 0);
-  const totalConIva = piezasCalculadas.reduce((acc, p) => acc + p.costo_con_iva, 0);
+  const totalNeto = piezasCalculadas.reduce((acc, item) => acc + item.pieza.costo_neto, 0);
+  const totalConIva = piezasCalculadas.reduce((acc, item) => acc + item.pieza.costo_con_iva, 0);
 
   const addPieza = () => {
     setPiezas((prev) => [
       ...prev,
       {
         id: crypto.randomUUID(),
-        nombre: `Pieza ${prev.length + 1}`,
-        cantidad: 1,
-        espesor_cm: 2.5,
-        ancho_cm: 10,
-        largo_cm: 100,
+        nombre: "",
+        cantidad: "1",
+        espesor_cm: "",
+        ancho_cm: "",
+        largo_cm: "",
       },
     ]);
   };
@@ -132,12 +147,13 @@ export function MaderaView({ onSendToLampara }: MaderaViewProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
-              {piezasCalculadas.map((p) => (
-                <tr key={p.id} className="hover:bg-[#FAF8F5]/70">
+              {piezasCalculadas.map(({ raw, pieza }) => (
+                <tr key={raw.id} className="hover:bg-[#FAF8F5]/70">
                   <td className="px-3 py-2">
                     <input
-                      value={p.nombre}
-                      onChange={(e) => updatePieza(p.id, { nombre: e.target.value })}
+                      value={raw.nombre}
+                      placeholder="Ej: Cuerpo lámpara"
+                      onChange={(e) => updatePieza(raw.id, { nombre: e.target.value })}
                       className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-sm"
                     />
                   </td>
@@ -145,8 +161,9 @@ export function MaderaView({ onSendToLampara }: MaderaViewProps) {
                     <input
                       type="number"
                       min="1"
-                      value={p.cantidad}
-                      onChange={(e) => updatePieza(p.id, { cantidad: Number(e.target.value) })}
+                      placeholder="1"
+                      value={raw.cantidad}
+                      onChange={(e) => updatePieza(raw.id, { cantidad: e.target.value })}
                       className="w-full text-right rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm"
                     />
                   </td>
@@ -154,8 +171,9 @@ export function MaderaView({ onSendToLampara }: MaderaViewProps) {
                     <input
                       type="number"
                       step="0.1"
-                      value={p.espesor_cm}
-                      onChange={(e) => updatePieza(p.id, { espesor_cm: Number(e.target.value) })}
+                      placeholder="0"
+                      value={raw.espesor_cm}
+                      onChange={(e) => updatePieza(raw.id, { espesor_cm: e.target.value })}
                       className="w-full text-right rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm"
                     />
                   </td>
@@ -163,8 +181,9 @@ export function MaderaView({ onSendToLampara }: MaderaViewProps) {
                     <input
                       type="number"
                       step="0.1"
-                      value={p.ancho_cm}
-                      onChange={(e) => updatePieza(p.id, { ancho_cm: Number(e.target.value) })}
+                      placeholder="0"
+                      value={raw.ancho_cm}
+                      onChange={(e) => updatePieza(raw.id, { ancho_cm: e.target.value })}
                       className="w-full text-right rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm"
                     />
                   </td>
@@ -172,26 +191,28 @@ export function MaderaView({ onSendToLampara }: MaderaViewProps) {
                     <input
                       type="number"
                       step="0.1"
-                      value={p.largo_cm}
-                      onChange={(e) => updatePieza(p.id, { largo_cm: Number(e.target.value) })}
+                      placeholder="0"
+                      value={raw.largo_cm}
+                      onChange={(e) => updatePieza(raw.id, { largo_cm: e.target.value })}
                       className="w-full text-right rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm"
                     />
                   </td>
                   <td className="px-3 py-2 text-right text-stone-600">
-                    {formatNumber(p.volumen_cm3, 0)} cm³
+                    {formatNumber(pieza.volumen_cm3, 0)} cm³
                   </td>
                   <td className="px-3 py-2 text-right font-medium text-stone-900">
-                    {formatCLP(p.costo_neto)}
+                    {formatCLP(pieza.costo_neto)}
                   </td>
                   <td className="px-3 py-2 text-right font-semibold text-amber-700">
-                    {formatCLP(p.costo_con_iva)}
+                    {formatCLP(pieza.costo_con_iva)}
                   </td>
                   <td className="px-3 py-2 text-right">
                     <div className="inline-flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => onSendToLampara([p])}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-semibold transition cursor-pointer"
+                        onClick={() => onSendToLampara([pieza])}
+                        disabled={pieza.volumen_cm3 <= 0}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-semibold transition cursor-pointer disabled:opacity-40"
                         title="Sumar esta pieza al Armador de Lámparas"
                       >
                         <ArrowRight className="w-3 h-3" />
@@ -199,7 +220,7 @@ export function MaderaView({ onSendToLampara }: MaderaViewProps) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => removePieza(p.id)}
+                        onClick={() => removePieza(raw.id)}
                         className="p-1 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
                         title="Eliminar pieza"
                       >
@@ -236,8 +257,14 @@ export function MaderaView({ onSendToLampara }: MaderaViewProps) {
 
           <button
             type="button"
-            onClick={() => onSendToLampara(piezasCalculadas)}
-            disabled={piezasCalculadas.length === 0}
+            onClick={() =>
+              onSendToLampara(
+                piezasCalculadas
+                  .map((item) => item.pieza)
+                  .filter((p) => p.volumen_cm3 > 0)
+              )
+            }
+            disabled={piezasCalculadas.every((item) => item.pieza.volumen_cm3 <= 0)}
             className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 text-xs font-semibold transition cursor-pointer disabled:opacity-40"
           >
             Sumar todas al Armador de Lámparas

@@ -1,0 +1,617 @@
+{
+  "config": {
+    "valor_hora": 7013.45,
+    "margen_base": 0.65,
+    "recargo_pieza_unica": 0.15,
+    "recargo_madera_rescatada": 0.1,
+    "iva": 0.19,
+    "tasa_usd": 950.0
+  },
+  "components": [
+    {
+      "nombre": "Cable trenzado 1.5mm (por metro)",
+      "categoria": "Interruptor",
+      "precio_unitario": 6200.0,
+      "unidad": "Unidad",
+      "stock": 4.0,
+      "link": "https://www.demasled.cl/productos/interruptor-tactil-oculto-circular-52mm-12v-24v-110ax/",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Almohadillas de goma protectores de suelo 13x10x7mm",
+      "categoria": "Piezas de lámparas",
+      "precio_unitario": 330.0,
+      "unidad": "unidad",
+      "stock": 7.0,
+      "link": "Almohadillas de goma protectores de suelo, tabla de cortar antideslizante, junta de parachoques para muebles, cubierta de pata de silla y mesa, alfombrilla de Hardware para muebles, 8/80 Uds. - AliExpress 1503",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Almohadillas de goma 11x9x6mm",
+      "categoria": "Piezas de lámparas",
+      "precio_unitario": 330.0,
+      "unidad": "Unidad",
+      "stock": 6.0,
+      "link": "8/80Pcs Rubber Pads Floor Protectors Non-slip Cutting Board Furniture Bumper Gasket Table Chair Leg Cover Furniture Hardware Mat - AliExpress 1503",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Perno para tapas M5 negro",
+      "categoria": "Piezas de lámparas",
+      "precio_unitario": 350.0,
+      "unidad": "Unidad",
+      "stock": 7.0,
+      "link": "https://www.aliexpress.com/item/1005007534615994.html?spm=a2g0o.order_detail.order_detail_item.3.28ee58bfnXYmmO",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Perfi aluminio LED",
+      "categoria": "Perfiles de Aluminio",
+      "precio_unitario": 8500.0,
+      "unidad": "Unidad",
+      "stock": 5.0,
+      "link": "",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Tapa techo bambú",
+      "categoria": "Piezas de lámparas",
+      "precio_unitario": 4000.0,
+      "unidad": "Unidad",
+      "stock": 5.0,
+      "link": "10cm Wooden Light Canopy Kit Wood Lamp Bases Ceiling Panel Chassis Lamps Lighting Accessories Vintage Chandelier Ceiling Plate - AliExpress 39",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Fuente poder AC 2 metros cable",
+      "categoria": "Electricidad",
+      "precio_unitario": 7000.0,
+      "unidad": "Unidad",
+      "stock": 2.0,
+      "link": "2M 2 metros cable AC 100-240V 12v 2a 2000ma cargador adaptador de fuente de alimentación transformador 12 V voltios para tira de luz LED cámara CCTV - AliExpress 13",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Interruptor tactil",
+      "categoria": "Electricidad",
+      "precio_unitario": 7500.0,
+      "unidad": "Unidad",
+      "stock": 2.0,
+      "link": "https://www.aliexpress.com/item/1005006703752833.html?spm=a2g0o.order_detail.order_detail_item.3.e8e658bfvBZabY",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Foco G9 9W",
+      "categoria": "Electricidad",
+      "precio_unitario": 1500.0,
+      "unidad": "Unidad",
+      "stock": 5.0,
+      "link": "10Pcs G9 LED Corn Bulbs 9W-25W 136LED 220V 360°",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Cable 18 AWG Rojo y Negro",
+      "categoria": "Electricidad",
+      "precio_unitario": 2500.0,
+      "unidad": "metro",
+      "stock": 5.0,
+      "link": "https://www.aliexpress.com/item/1005008680401351.html?spm=a2g0o.order_list.order_list_main.156.5642194dewExo9",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Fuente poder 12W",
+      "categoria": "Electricidad",
+      "precio_unitario": 4000.0,
+      "unidad": "Unidad",
+      "stock": 2.0,
+      "link": "12V LED Driver Ultra Thin 12W-36W Transformer",
+      "origen": "Local"
+    },
+    {
+      "nombre": "TIra led 2835 alta potencia 19W 3000K",
+      "categoria": "Tiras LED",
+      "precio_unitario": 8200.0,
+      "unidad": "metro",
+      "stock": 1.0,
+      "link": "https://www.aliexpress.com/item/1005005791734234.html?spm=a2g0o.order_detail.order_detail_item.3.104758bf7EHeOY",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Tuerca inserción M5",
+      "categoria": "Tornillería",
+      "precio_unitario": 400.0,
+      "unidad": "Unidad",
+      "stock": 6.0,
+      "link": "https://www.aliexpress.com/item/1005009683093722.html?spm=a2g0o.order_list.order_list_main.181.5642194dewExo9",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Bloqueo cable negro aluminio",
+      "categoria": "Piezas de lámparas",
+      "precio_unitario": 700.0,
+      "unidad": "Unidad",
+      "stock": 4.0,
+      "link": "10Pcs Steel Wire Power cord Pendant Lamp Metal Lock Cable Card Cable Tie Anti-fall Lock Device Fixed Cable Card Lamp Hardware - AliExpress 39 Lamp Hardware - AliExpress 39",
+      "origen": "Local"
+    },
+    {
+      "nombre": "cable de cuerda negro 1.5mm",
+      "categoria": "Piezas de lámparas",
+      "precio_unitario": 1000.0,
+      "unidad": "metro",
+      "stock": 4.0,
+      "link": "Black Coated Steel Wire Rope 304 Stainless 1-6mm 5M-100M",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Terminal cable rapido tipo wago",
+      "categoria": "Electricidad",
+      "precio_unitario": 200.0,
+      "unidad": "unidad",
+      "stock": 5.0,
+      "link": "https://www.aliexpress.com/item/1005008417745708.html?spm=a2g0o.order_list.order_list_main.221.5642194dewExo9",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Juego aceros negros para tensores",
+      "categoria": "Piezas de lámparas",
+      "precio_unitario": 2000.0,
+      "unidad": "unidad",
+      "stock": 4.0,
+      "link": "4 Wires/Lot 1.2m Steel Cable for Lifting Various Panel Lights 300*600, 300*1200, 600*600 Be Used Without Ceiling, Silver & Black - AliExpress 39",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Tuerca M10",
+      "categoria": "Tornillería",
+      "precio_unitario": 400.0,
+      "unidad": "unidad",
+      "stock": 6.0,
+      "link": "10pcs M10 Hollow Tooth Tube Internal Thread Hollow Screw Nut Lamp Cap Chandelier Connect Rod Fixed Base Lighting Accessories - AliExpress 39",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Casquillo ceramica G9",
+      "categoria": "Electricidad",
+      "precio_unitario": 700.0,
+      "unidad": "unidad",
+      "stock": 10.0,
+      "link": "10pcs G9 Light Bulb Socket Ceramic Lamp Base Holder Connector Led Halogen Light Lamp Bulb Holder Base",
+      "origen": "Local"
+    },
+    {
+      "nombre": "DC Hembra",
+      "categoria": "Electricidad",
+      "precio_unitario": 700.0,
+      "unidad": "unidad",
+      "stock": 4.0,
+      "link": "10/50PCS DC099 5.5 mm X 2.1mm DC Power Jack Socket 5.5*2.1 Female Panel Mount Connector 5.5*2.5mm Metal DC-099 Open Hole 11MM - AliExpress 13",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Terminal de cable para caja de poder 12v",
+      "categoria": "Electricidad",
+      "precio_unitario": 600.0,
+      "unidad": "unidad",
+      "stock": 10.0,
+      "link": "",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Cable electrico transparente lamparas colgantes",
+      "categoria": "Electricidad",
+      "precio_unitario": 4000.0,
+      "unidad": "metro",
+      "stock": 5.0,
+      "link": "1/2/5/10 Meter 2 Core Transparent Flat / Round Electrical Cable Clear Tinned Copper Wire Home Bedroom Bar Lighting Lamp Fitting - AliExpress 13",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Cable electrico negro lamparas colgantes",
+      "categoria": "Electricidad",
+      "precio_unitario": 5500.0,
+      "unidad": "metro",
+      "stock": 2.0,
+      "link": "https://es.aliexpress.com/item/1005008730449538.html?spm=a2g0o.detail.pcDetailBottomMoreOtherSeller.82.408aju0Jju0J5m&gps-id=pcDetailBottomMoreOtherSeller&scm=1007.40050.354490.0&scm_id=1007.40050.354490.0&scm-url=1007.40050.354490.0&pvid=004d74bf-289b-49c2-b571-27135ecd6b76&_t=gps-id%3ApcDetailBottomMoreOtherSeller%2Cscm-url%3A1007.40050.354490.0%2Cpvid%3A004d74bf-289b-49c2-b571-27135ecd6b76%2Ctpp_buckets%3A668%232846%238109%231935&pdp_ext_f=%7B\"order\"%3A\"6\"%2C\"eval\"%3A\"1\"%2C\"sceneId\"%3A\"30050\"%2C\"fromPage\"%3A\"recommend\"%7D&pdp_npi=6%40dis%21CLP%2118167%2110900%21%21%2118.95%2111.37%21%402101e81117857977713842066e100a%2112000046427961504%21rec%21CL%214219284833%21X%211%210%21n_tag%3A-29919%3Bd%3Af02f44ed%3Bm03_new_user%3A-29895&utparam-url=scene%3ApcDetailBottomMoreOtherSeller%7Cquery_from%3A%7Cx_object_id%3A1005008730449538%7C_p_origin_prod%3A",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Fuente de poder 36w",
+      "categoria": "Electricidad",
+      "precio_unitario": 8000.0,
+      "unidad": "unidad",
+      "stock": 0.0,
+      "link": "",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Controlador LED Tuya Smart DIM/WIFI",
+      "categoria": "Electricidad",
+      "precio_unitario": 9500.0,
+      "unidad": "unidad",
+      "stock": 2.0,
+      "link": "https://es.aliexpress.com/item/1005010128987519.html?spm=a2g0o.productlist.main.15.5dcd676dyfZtsK&algo_pvid=ff478cbb-3e88-4260-94e9-198e67dba777&algo_exp_id=ff478cbb-3e88-4260-94e9-198e67dba777-14&pdp_ext_f=%7B\"order\"%3A\"757\"%2C\"eval\"%3A\"1\"%2C\"fromPage\"%3A\"search\"%7D&pdp_npi=6%40dis%21CLP%217163%216400%21%21%2150.83%2145.41%21%402101e75417858871424544767e0cc9%2112000056510506581%21sea%21CL%214219284833%21X%211%210%21n_tag%3A-29919%3Bd%3Af02f44ed%3Bm03_new_user%3A-29895&curPageLogUid=QXzyH0OeN9Ic&utparam-url=scene%3Asearch%7Cquery_from%3A%7Cx_object_id%3A1005010128987519%7C_p_origin_prod%3A#nav-review",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Fuente de poder 60W",
+      "categoria": "Electricidad",
+      "precio_unitario": 9500.0,
+      "unidad": "unidad",
+      "stock": 2.0,
+      "link": "https://es.aliexpress.com/item/1005010702939330.html?spm=a2g0o.cart.0.0.64077a9df2lQwO&mp=1&pdp_npi=6%40dis%21CLP%21CLP+8084%21CLP+7800%21%21CLP+7800%21%21%21%402101ef5e17861155018412933e0ff6%2112000053242635622%21ct%21CL%214219284833%21%211%210%21&gatewayAdapt=glo2esp",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Controlador CCT (Dual color)",
+      "categoria": "Controladores para LED",
+      "precio_unitario": 11000.0,
+      "unidad": "unidad",
+      "stock": 5.0,
+      "link": "",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Control Remoto para CCT",
+      "categoria": "Electricidad",
+      "precio_unitario": 14500.0,
+      "unidad": "=AI(\"Introduce un valor adecuado para esta celda según el contexto de la tabla\")",
+      "stock": 0.0,
+      "link": "",
+      "origen": "Local"
+    },
+    {
+      "nombre": "TIra led 2835 19W 2000-6500K CCT",
+      "categoria": "Electricidad",
+      "precio_unitario": 7500.0,
+      "unidad": "metro",
+      "stock": 4.0,
+      "link": "Luz LED Flexible 2835 120/240LED/m CRI>95 5m",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Cable electrico colgantes transp. Round 2x0.5 (20AWG)",
+      "categoria": "Electricidad",
+      "precio_unitario": 4000.0,
+      "unidad": "metro",
+      "stock": 10.0,
+      "link": "Cable eléctrico plano/redondo transparente de 2 núcleos, Cable de cobre estañado transparente, accesorio de iluminación para Bar, dormitorio y hogar, 1/2/5/10 metros",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Cable de cuerda plateado 1.5mm",
+      "categoria": "Piezas de lámparas",
+      "precio_unitario": 800.0,
+      "unidad": "metro",
+      "stock": 0.0,
+      "link": "https://es.aliexpress.com/item/1005005247260659.html?spm=a2g0o.detail.pcDetailBottomMoreOtherSeller.14.32f02ttR2ttRs7&gps-id=pcDetailBottomMoreOtherSeller&scm=1007.40050.354490.0&scm_id=1007.40050.354490.0&scm-url=1007.40050.354490.0&pvid=7ccb6ff0-e94b-4eeb-bb48-5d227d453b88&_t=gps-id%3ApcDetailBottomMoreOtherSeller%2Cscm-url%3A1007.40050.354490.0%2Cpvid%3A7ccb6ff0-e94b-4eeb-bb48-5d227d453b88%2Ctpp_buckets%3A668%232846%238109%231935&pdp_ext_f=%7B\"order\"%3A\"2301\"%2C\"eval\"%3A\"1\"%2C\"sceneId\"%3A\"30050\"%2C\"fromPage\"%3A\"recommend\"%7D&pdp_npi=6%40dis%21CLP%216800%216800%21%21%2147.45%2147.45%21%402101dedf17888794729991467e0db9%2112000032354262436%21rec%21CL%214219284833%21XZ%211%210%21n_tag%3A-29919%3Bd%3Af02f44ed%3Bm03_new_user%3A-29895&utparam-url=scene%3ApcDetailBottomMoreOtherSeller%7Cquery_from%3A%7Cx_object_id%3A1005005247260659%7C_p_origin_prod%3A",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Perno para tapas M5 plateado",
+      "categoria": "Piezas de lámparas",
+      "precio_unitario": 350.0,
+      "unidad": "unidad",
+      "stock": 0.0,
+      "link": "https://es.aliexpress.com/item/32981974171.html?spm=a2g0o.detail.pcDetailTopMoreOtherSeller.5.2523pl1Gpl1GKE&gps-id=pcDetailTopMoreOtherSeller&scm=1007.40050.354490.0&scm_id=1007.40050.354490.0&scm-url=1007.40050.354490.0&pvid=03ccb39a-0cb3-4f16-83b1-9cda1d9c9e26&_t=gps-id%3ApcDetailTopMoreOtherSeller%2Cscm-url%3A1007.40050.354490.0%2Cpvid%3A03ccb39a-0cb3-4f16-83b1-9cda1d9c9e26%2Ctpp_buckets%3A668%232846%238109%231935&pdp_ext_f=%7B\"order\"%3A\"11017\"%2C\"spu_best_type\"%3A\"price\"%2C\"eval\"%3A\"1\"%2C\"sceneId\"%3A\"30050\"%2C\"fromPage\"%3A\"recommend\"%7D&pdp_npi=6%40dis%21CLP%211529%211529%21%21%211.59%211.59%21%402101e80b17888797606031978e0e2f%2112000034512199960%21rec%21CL%214219284833%21X%211%210%21n_tag%3A-29919%3Bd%3Af02f44ed%3Bm03_new_user%3A-29895&utparam-url=scene%3ApcDetailTopMoreOtherSeller%7Cquery_from%3A%7Cx_object_id%3A32981974171%7C_p_origin_prod%3A",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Almohadillas de goma",
+      "categoria": "Piezas de lámparas",
+      "precio_unitario": 500.0,
+      "unidad": "unidad",
+      "stock": 0.0,
+      "link": "Almohadillas de goma",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Fuente de poder Slim 100W",
+      "categoria": "Electricidad",
+      "precio_unitario": 8500.0,
+      "unidad": "Unidad",
+      "stock": 5.0,
+      "link": "Fuente de poder cinta led Slim 12v 100w - LemuLux",
+      "origen": "Local"
+    },
+    {
+      "nombre": "Controlador Dimmer (Unicolor)",
+      "categoria": "Alibaba (Importación)",
+      "precio_unitario": 8799.0,
+      "unidad": "unidad",
+      "stock": 5.0,
+      "link": "",
+      "origen": "Alibaba"
+    },
+    {
+      "nombre": "Control Remoto para Dimmer",
+      "categoria": "Alibaba (Importación)",
+      "precio_unitario": 14343.0,
+      "unidad": "unidad",
+      "stock": 5.0,
+      "link": "",
+      "origen": "Alibaba"
+    },
+    {
+      "nombre": "Controlador CCT (Dual color)",
+      "categoria": "Alibaba (Importación)",
+      "precio_unitario": 10123.0,
+      "unidad": "unidad",
+      "stock": 5.0,
+      "link": "",
+      "origen": "Alibaba"
+    },
+    {
+      "nombre": "Control Remoto para CCT",
+      "categoria": "Alibaba (Importación)",
+      "precio_unitario": 14343.0,
+      "unidad": "unidad",
+      "stock": 5.0,
+      "link": "",
+      "origen": "Alibaba"
+    },
+    {
+      "nombre": "Fuente de Poder 60W",
+      "categoria": "Alibaba (Importación)",
+      "precio_unitario": 7153.0,
+      "unidad": "unidad",
+      "stock": 15.0,
+      "link": "",
+      "origen": "Alibaba"
+    }
+  ],
+  "quotes": [
+    {
+      "descripcion": "Lampara Rama + Pantalla Arpillera",
+      "costo_materiales": 16000.0,
+      "horas": 6.0,
+      "pieza_unica": false,
+      "madera_rescatada": true
+    },
+    {
+      "descripcion": "Escitorio melamina y Lamina Mueblería Zu",
+      "costo_materiales": 50000.0,
+      "horas": 5.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Escitorio melamina y Lamina Mueblería + Pino Cepillado Zu",
+      "costo_materiales": 30000.0,
+      "horas": 6.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Escritorio Pino Cepillado 1x10 Chelech ZU",
+      "costo_materiales": 25000.0,
+      "horas": 5.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lámpra de mesa PRAT",
+      "costo_materiales": 16000.0,
+      "horas": 6.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara Colgante Cliente:RAI",
+      "costo_materiales": 46000.0,
+      "horas": 12.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara con madera propia: Cliente : Claudio",
+      "costo_materiales": 28000.0,
+      "horas": 4.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara ESPIRAL de pie",
+      "costo_materiales": 38000.0,
+      "horas": 10.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lámpara de escritorio tactil",
+      "costo_materiales": 18000.0,
+      "horas": 8.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Mueble Lenga Plantas y cajones",
+      "costo_materiales": 262000.0,
+      "horas": 10.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Aploques luz Bianca",
+      "costo_materiales": 25900.0,
+      "horas": 6.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Aplique MORRO",
+      "costo_materiales": 7500.0,
+      "horas": 4.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "pedido 120",
+      "costo_materiales": 64230.0,
+      "horas": 10.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "lampara pedido 1m",
+      "costo_materiales": 36500.0,
+      "horas": 8.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Consulta rustica 3 soquetes",
+      "costo_materiales": 35000.0,
+      "horas": 6.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Reparación Lámpara Tactil",
+      "costo_materiales": 7373.0,
+      "horas": 2.0,
+      "pieza_unica": true,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara 1,50 ALDO",
+      "costo_materiales": 77000.0,
+      "horas": 8.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara 1,50 ALDO con WIFI",
+      "costo_materiales": 86500.0,
+      "horas": 8.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara 1,50 x2 con wifi",
+      "costo_materiales": 173000.0,
+      "horas": 15.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara 1,50 x2 Sin WiFi",
+      "costo_materiales": 166000.0,
+      "horas": 15.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara Escalera 1 palo",
+      "costo_materiales": 39100.0,
+      "horas": 6.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara Escalera 2 palos",
+      "costo_materiales": 61000.0,
+      "horas": 6.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara Colgante Dani, 1.70",
+      "costo_materiales": 88520.0,
+      "horas": 8.0,
+      "pieza_unica": true,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara Colgante Renata 1,80 CCT",
+      "costo_materiales": 107200.0,
+      "horas": 13.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara Colgante Renata 1,80",
+      "costo_materiales": 82700.0,
+      "horas": 13.5,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara Felipe Muñoz 1.20",
+      "costo_materiales": 61500.0,
+      "horas": 9.0,
+      "pieza_unica": true,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Pared madera Jorge con pernos",
+      "costo_materiales": 60000.0,
+      "horas": 8.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "espaldera pino + 4 perno expansión",
+      "costo_materiales": 48000.0,
+      "horas": 8.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara Rafa Corces",
+      "costo_materiales": 64260.0,
+      "horas": 7.0,
+      "pieza_unica": true,
+      "madera_rescatada": true
+    },
+    {
+      "descripcion": "Lampara Edwars 1,80",
+      "costo_materiales": 76000.0,
+      "horas": 9.0,
+      "pieza_unica": true,
+      "madera_rescatada": true
+    },
+    {
+      "descripcion": "Cajón pilometrico Gera",
+      "costo_materiales": 20000.0,
+      "horas": 6.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara Rodrigo Salvatierra",
+      "costo_materiales": 120000.0,
+      "horas": 14.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara pedido Ricardo Martic",
+      "costo_materiales": 21200.0,
+      "horas": 6.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lampara pedido Gustavo Eduardo",
+      "costo_materiales": 61430.0,
+      "horas": 8.0,
+      "pieza_unica": false,
+      "madera_rescatada": false
+    },
+    {
+      "descripcion": "Lamparas a pedido Pablo Quezada",
+      "costo_materiales": 104000.0,
+      "horas": 20.0,
+      "pieza_unica": false,
+      "madera_rescatada": true
+    },
+    {
+      "descripcion": "Lampara a pedido Waldemar",
+      "costo_materiales": 84000.0,
+      "horas": 14.0,
+      "pieza_unica": false,
+      "madera_rescatada": true
+    }
+  ]
+}

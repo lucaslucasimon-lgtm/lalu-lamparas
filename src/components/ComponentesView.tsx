@@ -83,7 +83,9 @@ export function ComponentesView() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-stone-900">Componentes & Alibaba</h2>
+          <h2 className="text-2xl font-semibold tracking-tight text-stone-900">
+            Componentes & Alibaba
+          </h2>
           <p className="text-sm text-stone-500">
             {componentes.length} insumos registrados (locales e importados)
           </p>
@@ -205,10 +207,10 @@ export function ComponentesView() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+      <div className="lalu-card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-stone-50 border-b border-stone-200 text-xs uppercase text-stone-500">
+          <table className="w-full text-sm text-left tabular-nums">
+            <thead className="bg-[#FAF8F5] border-b border-stone-200 text-[11px] uppercase tracking-wide text-stone-500">
               <tr>
                 <th className="px-4 py-3">Componente</th>
                 <th className="px-4 py-3">Categoría</th>

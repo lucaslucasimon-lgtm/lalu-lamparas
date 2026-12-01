@@ -276,7 +276,7 @@ export function MaderaView({ onSendToLampara, onCreateClienteMadera }: MaderaVie
       </div>
 
       {/* 2. Calculadora de Piezas */}
-      <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm space-y-4">
+      <div className="lalu-card p-5 space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-stone-900">2. Piezas a Cortar (Lámpara o Pedido)</h3>

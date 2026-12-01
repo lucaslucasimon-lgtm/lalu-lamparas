@@ -175,7 +175,9 @@ export function ClientesMaderaView({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-stone-900">Clientes de Madera a Pedido</h2>
+          <h2 className="text-2xl font-semibold tracking-tight text-stone-900">
+            Clientes de Madera a Pedido
+          </h2>
           <p className="text-sm text-stone-500">
             Seguimiento de medidas, costos, abonos, saldos y estado de fabricación.
           </p>
@@ -194,16 +196,16 @@ export function ClientesMaderaView({
 
       {/* KPIs rápidos */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
-        <div className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
-          <div className="text-xs text-stone-500">Total Pedidos</div>
-          <div className="text-2xl font-bold text-stone-900 mt-1">{totales.total}</div>
+        <div className="lalu-card p-5">
+          <div className="text-xs font-medium text-stone-500">Total Pedidos</div>
+          <div className="text-2xl font-bold text-stone-950 mt-1">{totales.total}</div>
         </div>
-        <div className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
-          <div className="text-xs text-stone-500">En Fabricación</div>
+        <div className="lalu-card p-5">
+          <div className="text-xs font-medium text-stone-500">En Fabricación</div>
           <div className="text-2xl font-bold text-amber-700 mt-1">{totales.enFabricacion}</div>
         </div>
-        <div className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm">
-          <div className="text-xs text-stone-500">Saldo Pendiente por Cobrar</div>
+        <div className="lalu-card p-5">
+          <div className="text-xs font-medium text-stone-500">Saldo Pendiente por Cobrar</div>
           <div className="text-2xl font-bold text-emerald-700 mt-1">
             {formatCLP(totales.saldoPorCobrar)}
           </div>

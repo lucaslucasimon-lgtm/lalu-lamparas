@@ -175,9 +175,9 @@ export function LamparaBuilderView({
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-5">
-          <div className="lalu-card p-5 space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div className="lg:col-span-2 min-w-0 space-y-5">
+          <div className="lalu-card p-5 space-y-5 overflow-hidden">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-xs font-medium text-stone-600 mb-1">
@@ -206,15 +206,15 @@ export function LamparaBuilderView({
             </div>
 
             {/* Selector de componentes */}
-            <div className="p-4 rounded-xl bg-[#FAF8F5] border border-stone-200/80 space-y-2.5">
+            <div className="p-4 rounded-xl bg-[#FAF8F5] border border-stone-200/80 space-y-2.5 min-w-0">
               <label className="block text-xs font-semibold text-stone-800 uppercase tracking-wide">
                 Agregar Componentes Eléctricos y Accesorios
               </label>
-              <div className="flex flex-col sm:flex-row gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_5.5rem_auto] gap-2 items-center">
                 <select
                   value={selectedCompId}
                   onChange={(e) => setSelectedCompId(e.target.value)}
-                  className="flex-1 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900"
+                  className="w-full min-w-0 truncate rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900"
                 >
                   <option value="">-- Seleccionar componente del catálogo --</option>
                   {componentes.map((c) => (
@@ -229,14 +229,14 @@ export function LamparaBuilderView({
                   min="0.1"
                   value={compQty}
                   onChange={(e) => setCompQty(e.target.value)}
-                  className="w-full sm:w-24 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-right tabular-nums"
+                  className="w-full rounded-xl border border-stone-200 bg-white px-2.5 py-2 text-sm text-right tabular-nums"
                   placeholder="Cant."
                 />
                 <button
                   type="button"
                   onClick={handleAddComponent}
                   disabled={!selectedCompId}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white px-4 py-2 text-sm font-medium transition cursor-pointer disabled:opacity-40"
+                  className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white px-4 py-2 text-sm font-medium transition cursor-pointer disabled:opacity-40"
                 >
                   <Plus className="w-4 h-4" />
                   Agregar
@@ -380,8 +380,8 @@ export function LamparaBuilderView({
           </div>
         </div>
 
-        {/* Columna derecha: Lámparas guardadas */}
-        <div className="lalu-card p-5 space-y-4 h-fit">
+        {/* Columna derecha: Lámparas guardadas (fija al hacer scroll) */}
+        <div className="lalu-card p-5 space-y-4 min-w-0 lg:sticky lg:top-36 lg:max-h-[calc(100vh-10rem)] lg:overflow-y-auto">
           <div className="flex items-center gap-2">
             <LampCeiling className="w-4 h-4 text-amber-600" />
             <h3 className="text-sm font-semibold text-stone-900">

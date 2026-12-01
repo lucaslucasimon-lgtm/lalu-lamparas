@@ -115,18 +115,24 @@ export function MaderaView({ onSendToLampara, onCreateClienteMadera }: MaderaVie
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-bold text-stone-900">Calculadora de Costos de Madera</h2>
+        <h2 className="text-2xl font-semibold tracking-tight text-stone-900">
+          Calculadora de Madera
+        </h2>
         <p className="text-sm text-stone-500">
-          Calcula el valor por cm³ de tu tabla original y el costo exacto de cada corte.
+          Usa una tabla de referencia para valorizar tu madera recuperada por cm³ y suma cada corte directo al Armador de Lámparas.
         </p>
       </div>
 
-      {/* 1. Pieza Original Comprada */}
-      <div className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm space-y-4">
+      {/* 1. Referencia de Precio */}
+      <div className="lalu-card p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold text-stone-900">1. Datos de la Tabla / Pieza Original Comprada</h3>
-            <p className="text-xs text-stone-500">Convierte automáticamente pulgadas, pies o metros a cm³</p>
+            <h3 className="text-sm font-bold text-stone-900">
+              1. Tabla de Referencia (para valorizar madera recuperada)
+            </h3>
+            <p className="text-xs text-stone-500">
+              Solo se usa como referencia de mercado para obtener el valor por cm³. Edita cualquier medida o precio libremente.
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <select
@@ -252,7 +258,9 @@ export function MaderaView({ onSendToLampara, onCreateClienteMadera }: MaderaVie
             </div>
 
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
-              <label className="block text-xs font-medium text-amber-900">Precio Pieza (Neto CLP)</label>
+              <label className="block text-xs font-medium text-amber-900">
+                Precio Referencia Tabla (Neto CLP)
+              </label>
               <input
                 type="number"
                 value={activeTabla.precio_neto}
@@ -351,17 +359,29 @@ export function MaderaView({ onSendToLampara, onCreateClienteMadera }: MaderaVie
                   <td className="px-3 py-2 text-right font-medium text-stone-900">
                     {formatCLP(p.costo_neto)}
                   </td>
-                  <td className="px-3 py-2 text-right font-semibold text-amber-700">
+                  <td className="px-3 py-2 text-right font-semibold text-amber-700 tabular-nums">
                     {formatCLP(p.costo_con_iva)}
                   </td>
                   <td className="px-3 py-2 text-right">
-                    <button
-                      type="button"
-                      onClick={() => removePieza(p.id)}
-                      className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onSendToLampara([p])}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-semibold transition cursor-pointer"
+                        title="Sumar esta pieza al Armador de Lámparas"
+                      >
+                        <ArrowRight className="w-3 h-3" />
+                        Armador
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removePieza(p.id)}
+                        className="p-1 text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                        title="Eliminar pieza"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -390,7 +410,7 @@ export function MaderaView({ onSendToLampara, onCreateClienteMadera }: MaderaVie
               disabled={piezasCalculadas.length === 0}
               className="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 text-xs font-medium cursor-pointer disabled:opacity-50"
             >
-              Usar en Armador de Lámparas
+              Sumar todas al Armador de Lámparas
               <ArrowRight className="w-4 h-4" />
             </button>
             <button

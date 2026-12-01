@@ -13,7 +13,7 @@ import {
   HardDrive,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
-import type { PiezaMadera } from "@/lib/types";
+import type { LamparaItem, PiezaMadera } from "@/lib/types";
 import { AuthGate } from "./AuthGate";
 import { ConfigModal } from "./ConfigModal";
 import { CotizadorView } from "./CotizadorView";
@@ -22,16 +22,16 @@ import { MaderaView } from "./MaderaView";
 import { ComponentesView } from "./ComponentesView";
 import { ClientesMaderaView } from "./ClientesMaderaView";
 
-type TabKey = "cotizador" | "lamparas" | "madera" | "componentes" | "clientes";
+type TabKey = "madera" | "lamparas" | "cotizador" | "componentes" | "clientes";
 
 const TABS: Array<{
   key: TabKey;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { key: "cotizador", label: "Cotizador", icon: Calculator },
-  { key: "lamparas", label: "Armador Lámparas", icon: LampCeiling },
-  { key: "madera", label: "Madera", icon: Trees },
+  { key: "madera", label: "1. Madera", icon: Trees },
+  { key: "lamparas", label: "2. Armador Lámparas", icon: LampCeiling },
+  { key: "cotizador", label: "3. Cotizador", icon: Calculator },
   { key: "componentes", label: "Componentes", icon: Package },
   { key: "clientes", label: "Clientes", icon: Users },
 ];
@@ -48,27 +48,36 @@ function AppShell() {
     lamparas,
     clientesMadera,
   } = useStore();
-  const [activeTab, setActiveTab] = useState<TabKey>("cotizador");
+
+  const [activeTab, setActiveTab] = useState<TabKey>("madera");
   const [showConfig, setShowConfig] = useState(false);
 
+  // Estado compartido del Armador para no duplicar piezas ni perder el borrador al cambiar de pestaña
+  const [draftItems, setDraftItems] = useState<LamparaItem[]>([]);
+  const [draftPiezasMadera, setDraftPiezasMadera] = useState<PiezaMadera[]>([]);
+
+  const [incomingQuote, setIncomingQuote] = useState<{
+    descripcion: string;
+    costo_materiales: number;
+    lampara_id?: string;
+    notas: string;
+  } | null>(null);
+
   const tabCounts: Partial<Record<TabKey, number>> = {
-    cotizador: cotizaciones.length,
     lamparas: lamparas.length,
+    cotizador: cotizaciones.length,
     componentes: componentes.length,
     clientes: clientesMadera.length,
   };
 
-  const [incomingPiezas, setIncomingPiezas] = useState<PiezaMadera[]>([]);
-  const [incomingQuote, setIncomingQuote] = useState<{
-    descripcion: string;
-    cliente_nombre: string;
-    costo_materiales: number;
-    horas?: number;
-    pieza_unica?: boolean;
-    madera_rescatada?: boolean;
-    lampara_id?: string;
-    notas: string;
-  } | null>(null);
+  const handleAddWoodToLampara = (piezas: PiezaMadera[]) => {
+    const withFreshIds = piezas.map((p) => ({
+      ...p,
+      id: crypto.randomUUID(),
+    }));
+    setDraftPiezasMadera((prev) => [...prev, ...withFreshIds]);
+    setActiveTab("lamparas");
+  };
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-stone-900 flex flex-col">
@@ -87,7 +96,7 @@ function AppShell() {
                 Lalú Lámparas
               </div>
               <div className="text-[11px] text-stone-500">
-                Taller de Iluminación & Madera a Pedido
+                Taller de Iluminación & Cotizador
               </div>
             </div>
           </div>
@@ -182,17 +191,16 @@ function AppShell() {
           </div>
         )}
 
-        {activeTab === "cotizador" && (
-          <CotizadorView
-            incomingQuote={incomingQuote}
-            onClearIncomingQuote={() => setIncomingQuote(null)}
-          />
+        {activeTab === "madera" && (
+          <MaderaView onSendToLampara={handleAddWoodToLampara} />
         )}
 
         {activeTab === "lamparas" && (
           <LamparaBuilderView
-            incomingPiezas={incomingPiezas}
-            onClearIncomingPiezas={() => setIncomingPiezas([])}
+            items={draftItems}
+            setItems={setDraftItems}
+            piezasMadera={draftPiezasMadera}
+            setPiezasMadera={setDraftPiezasMadera}
             onSendToCotizador={(prefill) => {
               setIncomingQuote(prefill);
               setActiveTab("cotizador");
@@ -200,12 +208,10 @@ function AppShell() {
           />
         )}
 
-        {activeTab === "madera" && (
-          <MaderaView
-            onSendToLampara={(piezas) => {
-              setIncomingPiezas(piezas);
-              setActiveTab("lamparas");
-            }}
+        {activeTab === "cotizador" && (
+          <CotizadorView
+            incomingQuote={incomingQuote}
+            onClearIncomingQuote={() => setIncomingQuote(null)}
           />
         )}
 

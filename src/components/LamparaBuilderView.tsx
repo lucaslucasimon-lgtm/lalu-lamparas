@@ -1,89 +1,60 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useState } from "react";
 import {
   Plus,
   Trash2,
   Save,
-  Calculator,
+  ArrowRight,
   LampCeiling,
-  Sparkles,
   CheckCircle2,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { calcCotizacion, formatCLP } from "@/lib/calculations";
+import { formatCLP } from "@/lib/calculations";
 import type { Lampara, LamparaItem, PiezaMadera } from "@/lib/types";
-import { UiverseGoldButton, UiverseSwitch } from "./ui/UiverseControls";
+import { UiverseGoldButton } from "./ui/UiverseControls";
 
 interface LamparaBuilderViewProps {
-  incomingPiezas: PiezaMadera[];
-  onClearIncomingPiezas: () => void;
+  items: LamparaItem[];
+  setItems: React.Dispatch<React.SetStateAction<LamparaItem[]>>;
+  piezasMadera: PiezaMadera[];
+  setPiezasMadera: React.Dispatch<React.SetStateAction<PiezaMadera[]>>;
   onSendToCotizador: (prefill: {
     descripcion: string;
-    cliente_nombre: string;
     costo_materiales: number;
-    horas?: number;
-    pieza_unica?: boolean;
-    madera_rescatada?: boolean;
     lampara_id?: string;
     notas: string;
   }) => void;
 }
 
 export function LamparaBuilderView({
-  incomingPiezas,
-  onClearIncomingPiezas,
+  items,
+  setItems,
+  piezasMadera,
+  setPiezasMadera,
   onSendToCotizador,
 }: LamparaBuilderViewProps) {
   const {
     componentes,
     lamparas,
-    config,
     addLampara,
     updateLampara,
-    addCotizacion,
     deleteLampara,
   } = useStore();
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [nombre, setNombre] = useState("");
-  const [cliente, setCliente] = useState("");
   const [notas, setNotas] = useState("");
-  const [items, setItems] = useState<LamparaItem[]>([]);
-  const [piezasMadera, setPiezasMadera] = useState<PiezaMadera[]>([]);
 
   const [selectedCompId, setSelectedCompId] = useState("");
   const [compQty, setCompQty] = useState("1");
 
-  const [horas, setHoras] = useState("8");
-  const [piezaUnica, setPiezaUnica] = useState(false);
-  const [maderaRescatada, setMaderaRescatada] = useState(false);
-
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (incomingPiezas.length > 0) {
-      setPiezasMadera((prev) => [...prev, ...incomingPiezas]);
-      onClearIncomingPiezas();
-    }
-  }, [incomingPiezas, onClearIncomingPiezas]);
 
   const totalComponentes = items.reduce((acc, i) => acc + i.subtotal, 0);
   const totalMadera = piezasMadera.reduce((acc, p) => acc + p.costo_con_iva, 0);
   const totalMateriales = totalComponentes + totalMadera;
-
-  const liveQuote = useMemo(
-    () =>
-      calcCotizacion(
-        Math.round(totalMateriales),
-        Number(horas) || 0,
-        piezaUnica,
-        maderaRescatada,
-        config
-      ),
-    [totalMateriales, horas, piezaUnica, maderaRescatada, config]
-  );
 
   const handleAddComponent = () => {
     const comp = componentes.find((c) => c.id === selectedCompId);
@@ -130,13 +101,14 @@ export function LamparaBuilderView({
     );
   };
 
-  const handleSaveLampara = async (alsoCreateQuote: boolean) => {
-    if (!nombre.trim()) return;
+  const handleSaveLampara = async (sendToQuote: boolean) => {
+    if (totalMateriales <= 0) return;
     setSaving(true);
     try {
+      const modelName = nombre.trim() || "Lámpara armada";
       const payload = {
-        nombre: nombre.trim(),
-        cliente_opcional: cliente.trim(),
+        nombre: modelName,
+        cliente_opcional: "",
         notas: notas.trim(),
         items,
         piezas_madera: piezasMadera,
@@ -144,33 +116,20 @@ export function LamparaBuilderView({
       };
 
       let lamparaId: string | undefined;
-      if (editingId) {
-        await updateLampara(editingId, payload);
-        lamparaId = editingId;
-      } else {
-        const created = await addLampara(payload);
-        if (!created) return;
-        lamparaId = created.id;
+      if (nombre.trim()) {
+        if (editingId) {
+          await updateLampara(editingId, payload);
+          lamparaId = editingId;
+        } else {
+          const created = await addLampara(payload);
+          if (created) lamparaId = created.id;
+        }
       }
 
-      if (alsoCreateQuote) {
-        await addCotizacion({
-          descripcion: nombre.trim(),
-          cliente_nombre: cliente.trim(),
-          lampara_id: lamparaId ?? null,
-          costo_materiales: Math.round(totalMateriales),
-          horas: Number(horas) || 0,
-          pieza_unica: piezaUnica,
-          madera_rescatada: maderaRescatada,
-          notas: notas.trim(),
-        });
+      if (sendToQuote) {
         onSendToCotizador({
-          descripcion: nombre.trim(),
-          cliente_nombre: cliente.trim(),
+          descripcion: modelName,
           costo_materiales: Math.round(totalMateriales),
-          horas: Number(horas) || 0,
-          pieza_unica: piezaUnica,
-          madera_rescatada: maderaRescatada,
           lampara_id: lamparaId,
           notas: notas.trim(),
         });
@@ -181,7 +140,6 @@ export function LamparaBuilderView({
 
       setEditingId(null);
       setNombre("");
-      setCliente("");
       setNotas("");
       setItems([]);
       setPiezasMadera([]);
@@ -193,10 +151,9 @@ export function LamparaBuilderView({
   const loadLampara = (l: Lampara) => {
     setEditingId(l.id);
     setNombre(l.nombre);
-    setCliente(l.cliente_opcional);
     setNotas(l.notas);
-    setItems(l.items ?? []);
-    setPiezasMadera(l.piezas_madera ?? []);
+    setItems((l.items ?? []).map((i) => ({ ...i, id: crypto.randomUUID() })));
+    setPiezasMadera((l.piezas_madera ?? []).map((p) => ({ ...p, id: crypto.randomUUID() })));
   };
 
   return (
@@ -207,7 +164,7 @@ export function LamparaBuilderView({
             Armador de Lámparas
           </h2>
           <p className="text-sm text-stone-500">
-            Suma tus componentes y las piezas enviadas desde Madera, y genera la cotización sin copiar ni pegar.
+            Junta tus piezas de madera con los componentes eléctricos y envíalo al Cotizador.
           </p>
         </div>
         {savedNotice && (
@@ -224,7 +181,7 @@ export function LamparaBuilderView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-xs font-medium text-stone-600 mb-1">
-                  Nombre / Modelo de Lámpara *
+                  Nombre / Modelo de Lámpara
                 </label>
                 <input
                   type="text"
@@ -236,23 +193,11 @@ export function LamparaBuilderView({
               </div>
               <div>
                 <label className="block text-xs font-medium text-stone-600 mb-1">
-                  Cliente (opcional)
+                  Notas de armado (opcional)
                 </label>
                 <input
                   type="text"
-                  placeholder="Ej: Rafa Corces"
-                  value={cliente}
-                  onChange={(e) => setCliente(e.target.value)}
-                  className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm text-stone-900 focus:bg-white transition"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-stone-600 mb-1">
-                  Notas de armado / detalle para el cliente
-                </label>
-                <input
-                  type="text"
-                  placeholder="Acabado natural, luz cálida 3000K, tensores negros..."
+                  placeholder="Acabado natural, luz cálida 3000K..."
                   value={notas}
                   onChange={(e) => setNotas(e.target.value)}
                   className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm text-stone-900 focus:bg-white transition"
@@ -260,10 +205,10 @@ export function LamparaBuilderView({
               </div>
             </div>
 
-            {/* 1. Selector de componentes */}
+            {/* Selector de componentes */}
             <div className="p-4 rounded-xl bg-[#FAF8F5] border border-stone-200/80 space-y-2.5">
               <label className="block text-xs font-semibold text-stone-800 uppercase tracking-wide">
-                1. Agregar Componentes Eléctricos y Accesorios
+                Agregar Componentes Eléctricos y Accesorios
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <select
@@ -299,8 +244,8 @@ export function LamparaBuilderView({
               </div>
             </div>
 
-            {/* Lista unificada de materiales (Piezas desde Madera + Componentes) */}
-            {(items.length > 0 || piezasMadera.length > 0) && (
+            {/* Lista unificada de materiales (Madera + Componentes) */}
+            {items.length > 0 || piezasMadera.length > 0 ? (
               <div className="overflow-x-auto rounded-xl border border-stone-200/80">
                 <table className="w-full text-sm text-left tabular-nums">
                   <thead className="bg-stone-50 border-b border-stone-200 text-[11px] uppercase text-stone-500">
@@ -314,7 +259,8 @@ export function LamparaBuilderView({
                   </thead>
                   <tbody className="divide-y divide-stone-100">
                     {piezasMadera.map((p) => {
-                      const unitario = p.cantidad > 0 ? p.costo_con_iva / p.cantidad : p.costo_con_iva;
+                      const unitario =
+                        p.cantidad > 0 ? p.costo_con_iva / p.cantidad : p.costo_con_iva;
                       return (
                         <tr key={p.id} className="bg-amber-50/30 hover:bg-amber-50/60">
                           <td className="px-3 py-2 font-medium text-stone-900">
@@ -393,89 +339,42 @@ export function LamparaBuilderView({
                   </tbody>
                 </table>
               </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-stone-300 bg-[#FAF8F5]/60 p-6 text-center text-xs text-stone-500">
+                Envía piezas desde la pestaña <strong>1. Madera</strong> y agrega componentes arriba para calcular el costo de materiales.
+              </div>
             )}
 
-            {/* 2. Enlace directo al Cotizador */}
-            <div className="rounded-2xl bg-stone-950 text-stone-100 p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-amber-400 text-xs font-semibold uppercase tracking-wider">
-                  <Sparkles className="w-4 h-4" />
-                  2. Enlace Directo al Cotizador
+            {/* Resumen de costo de materiales y botón al Cotizador */}
+            <div className="rounded-2xl bg-stone-950 text-stone-100 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="tabular-nums">
+                <div className="text-xs text-stone-400">
+                  Total Materiales ({formatCLP(totalMadera)} madera + {formatCLP(totalComponentes)} comp.)
                 </div>
-                <div className="text-xs text-stone-400 tabular-nums">
-                  Materiales: {formatCLP(totalComponentes)} comp. + {formatCLP(totalMadera)} madera ={" "}
-                  <span className="text-white font-semibold">{formatCLP(totalMateriales)}</span>
+                <div className="text-2xl font-bold text-amber-400 mt-0.5">
+                  {formatCLP(totalMateriales)}
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
-                <div>
-                  <label className="block text-[11px] text-stone-400 mb-1">
-                    Horas de trabajo ({formatCLP(config.valor_hora)}/h)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0"
-                    value={horas}
-                    onChange={(e) => setHoras(e.target.value)}
-                    className="w-full rounded-xl border border-stone-700 bg-stone-900 px-3 py-2 text-sm text-white tabular-nums"
-                  />
-                </div>
-                <div className="sm:col-span-2 flex flex-wrap gap-5 pt-3 sm:pt-4">
-                  <UiverseSwitch
-                    checked={piezaUnica}
-                    onChange={setPiezaUnica}
-                    label="Pieza Única"
-                    badge={`+${Math.round(config.recargo_pieza_unica * 100)}%`}
-                    dark
-                  />
-                  <UiverseSwitch
-                    checked={maderaRescatada}
-                    onChange={setMaderaRescatada}
-                    label="Madera Rescatada"
-                    badge={`+${Math.round(config.recargo_madera_rescatada * 100)}%`}
-                    dark
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-stone-800">
-                <div className="flex items-baseline gap-6 tabular-nums">
-                  <div>
-                    <div className="text-[11px] text-stone-400">Precio Sugerido (c/IVA)</div>
-                    <div className="text-2xl font-bold text-amber-400">
-                      {formatCLP(liveQuote.precioSugerido)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] text-stone-400">Ganancia Neta</div>
-                    <div className="text-base font-semibold text-emerald-400">
-                      {formatCLP(liveQuote.gananciaNeta)}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleSaveLampara(false)}
-                    disabled={!nombre.trim() || saving}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 px-3.5 py-2.5 text-xs font-medium transition cursor-pointer disabled:opacity-40"
-                  >
-                    <Save className="w-4 h-4" />
-                    Solo Guardar
-                  </button>
-                  <UiverseGoldButton
-                    type="button"
-                    onClick={() => handleSaveLampara(true)}
-                    disabled={!nombre.trim() || saving}
-                    className="px-4 py-2.5 text-xs"
-                  >
-                    <Calculator className="w-4 h-4" />
-                    {saving ? "Creando..." : "Guardar y Cotizar al instante"}
-                  </UiverseGoldButton>
-                </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSaveLampara(false)}
+                  disabled={!nombre.trim() || totalMateriales <= 0 || saving}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-100 px-3.5 py-2.5 text-xs font-medium transition cursor-pointer disabled:opacity-40"
+                >
+                  <Save className="w-4 h-4" />
+                  {editingId ? "Actualizar Receta" : "Guardar Receta"}
+                </button>
+                <UiverseGoldButton
+                  type="button"
+                  onClick={() => handleSaveLampara(true)}
+                  disabled={totalMateriales <= 0 || saving}
+                  className="px-4 py-2.5 text-xs"
+                >
+                  Agregar al Cotizador
+                  <ArrowRight className="w-4 h-4" />
+                </UiverseGoldButton>
               </div>
             </div>
           </div>
@@ -491,7 +390,7 @@ export function LamparaBuilderView({
           </div>
           {lamparas.length === 0 ? (
             <p className="text-xs text-stone-400 py-8 text-center">
-              Arma tu primera lámpara a la izquierda y guárdala para reutilizarla o cotizarla con 1 clic.
+              Guarda tus modelos frecuentes para reutilizarlos o mandarlos al Cotizador en 1 clic.
             </p>
           ) : (
             <div className="space-y-2.5">
@@ -501,12 +400,7 @@ export function LamparaBuilderView({
                   className="p-3.5 rounded-xl border border-stone-200/80 bg-[#FAF8F5]/60 hover:border-amber-400/70 transition space-y-2"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="font-semibold text-sm text-stone-900">{l.nombre}</div>
-                      {l.cliente_opcional && (
-                        <div className="text-xs text-stone-500">Cliente: {l.cliente_opcional}</div>
-                      )}
-                    </div>
+                    <div className="font-semibold text-sm text-stone-900">{l.nombre}</div>
                     <div className="text-sm font-bold text-amber-700 tabular-nums">
                       {formatCLP(l.costo_materiales)}
                     </div>
@@ -528,7 +422,6 @@ export function LamparaBuilderView({
                         onClick={() =>
                           onSendToCotizador({
                             descripcion: l.nombre,
-                            cliente_nombre: l.cliente_opcional,
                             costo_materiales: l.costo_materiales,
                             lampara_id: l.id,
                             notas: l.notas,

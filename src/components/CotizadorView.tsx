@@ -25,11 +25,7 @@ import { UiverseGoldButton, UiverseSwitch } from "./ui/UiverseControls";
 interface CotizadorViewProps {
   incomingQuote: {
     descripcion: string;
-    cliente_nombre: string;
     costo_materiales: number;
-    horas?: number;
-    pieza_unica?: boolean;
-    madera_rescatada?: boolean;
     lampara_id?: string;
     notas: string;
   } | null;
@@ -45,7 +41,7 @@ export function CotizadorView({
   const [descripcion, setDescripcion] = useState("");
   const [clienteNombre, setClienteNombre] = useState("");
   const [lamparaId, setLamparaId] = useState<string | null>(null);
-  const [costoMateriales, setCostoMateriales] = useState("0");
+  const [costoMateriales, setCostoMateriales] = useState(0);
   const [horas, setHoras] = useState("6");
   const [piezaUnica, setPiezaUnica] = useState(false);
   const [maderaRescatada, setMaderaRescatada] = useState(false);
@@ -57,13 +53,7 @@ export function CotizadorView({
   useEffect(() => {
     if (incomingQuote) {
       setDescripcion(incomingQuote.descripcion);
-      setClienteNombre(incomingQuote.cliente_nombre);
-      setCostoMateriales(String(incomingQuote.costo_materiales));
-      if (typeof incomingQuote.horas === "number") setHoras(String(incomingQuote.horas));
-      if (typeof incomingQuote.pieza_unica === "boolean") setPiezaUnica(incomingQuote.pieza_unica);
-      if (typeof incomingQuote.madera_rescatada === "boolean") {
-        setMaderaRescatada(incomingQuote.madera_rescatada);
-      }
+      setCostoMateriales(incomingQuote.costo_materiales);
       setLamparaId(incomingQuote.lampara_id ?? null);
       setNotas(incomingQuote.notas);
       onClearIncomingQuote();
@@ -78,15 +68,14 @@ export function CotizadorView({
     }
     setLamparaId(found.id);
     setDescripcion(found.nombre);
-    setClienteNombre(found.cliente_opcional);
-    setCostoMateriales(String(found.costo_materiales));
+    setCostoMateriales(found.costo_materiales);
     setNotas(found.notas);
   };
 
   const liveCalc = useMemo(
     () =>
       calcCotizacion(
-        Number(costoMateriales) || 0,
+        costoMateriales,
         Number(horas) || 0,
         piezaUnica,
         maderaRescatada,
@@ -114,7 +103,7 @@ export function CotizadorView({
         descripcion: descripcion.trim(),
         cliente_nombre: clienteNombre.trim(),
         lampara_id: lamparaId,
-        costo_materiales: Number(costoMateriales) || 0,
+        costo_materiales: costoMateriales,
         horas: Number(horas) || 0,
         pieza_unica: piezaUnica,
         madera_rescatada: maderaRescatada,
@@ -123,7 +112,7 @@ export function CotizadorView({
       setDescripcion("");
       setClienteNombre("");
       setLamparaId(null);
-      setCostoMateriales("0");
+      setCostoMateriales(0);
       setHoras("6");
       setPiezaUnica(false);
       setMaderaRescatada(false);
@@ -148,7 +137,7 @@ export function CotizadorView({
   const currentPayload = {
     descripcion: descripcion.trim() || "Cotización Lalú Lámparas",
     cliente_nombre: clienteNombre.trim(),
-    costo_materiales: Number(costoMateriales) || 0,
+    costo_materiales: costoMateriales,
     horas: Number(horas) || 0,
     pieza_unica: piezaUnica,
     madera_rescatada: maderaRescatada,
@@ -222,18 +211,6 @@ export function CotizadorView({
             </div>
             <div>
               <label className="block text-xs font-medium text-stone-600 mb-1">
-                Costo Materiales (CLP)
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={costoMateriales}
-                onChange={(e) => setCostoMateriales(e.target.value)}
-                className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm font-semibold text-stone-900 tabular-nums focus:bg-white transition"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-stone-600 mb-1">
                 Horas de Trabajo ({formatCLP(config.valor_hora)}/hr)
               </label>
               <input
@@ -244,6 +221,14 @@ export function CotizadorView({
                 onChange={(e) => setHoras(e.target.value)}
                 className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm font-semibold text-stone-900 tabular-nums focus:bg-white transition"
               />
+            </div>
+            <div className="rounded-xl border border-amber-200/80 bg-amber-50/60 px-3.5 py-2 flex flex-col justify-center tabular-nums">
+              <span className="text-[11px] font-medium text-amber-900">
+                Materiales (desde Armador de Lámparas)
+              </span>
+              <span className="text-base font-bold text-stone-950">
+                {formatCLP(costoMateriales)}
+              </span>
             </div>
           </div>
 

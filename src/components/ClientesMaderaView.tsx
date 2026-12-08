@@ -10,10 +10,19 @@ import {
   Phone,
   AtSign,
   Edit2,
+  BellRing,
+  CheckCircle2,
+  Clock,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { formatCLP } from "@/lib/calculations";
-import { buildWhatsAppWoodClientMessage, copyTextSafely } from "@/lib/export";
+import {
+  buildClientWhatsAppUrl,
+  buildWhatsAppDepositReminder,
+  buildWhatsAppFinalBalanceReminder,
+  buildWhatsAppWoodClientMessage,
+  copyTextSafely,
+} from "@/lib/export";
 import type { ClienteMadera, EstadoPedidoMadera } from "@/lib/types";
 
 const ESTADOS: EstadoPedidoMadera[] = [
@@ -25,10 +34,12 @@ const ESTADOS: EstadoPedidoMadera[] = [
 
 const ESTADO_STYLE: Record<EstadoPedidoMadera, string> = {
   "Por cotizar": "bg-stone-100 text-stone-700 border-stone-200",
-  Aprobado: "bg-blue-50 text-blue-700 border-blue-200",
-  "En fabricación": "bg-amber-50 text-amber-800 border-amber-200",
+  Aprobado: "bg-amber-50 text-amber-800 border-amber-200",
+  "En fabricación": "bg-blue-50 text-blue-700 border-blue-200",
   Entregado: "bg-emerald-50 text-emerald-700 border-emerald-200",
 };
+
+type QuickFilter = "Todos" | "Falta 50% Abono" | "Falta 50% Saldo" | EstadoPedidoMadera;
 
 export function ClientesMaderaView() {
   const {
@@ -41,8 +52,8 @@ export function ClientesMaderaView() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [estadoFilter, setEstadoFilter] = useState<"Todos" | EstadoPedidoMadera>("Todos");
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<QuickFilter>("Todos");
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     nombre: "",
@@ -53,14 +64,60 @@ export function ClientesMaderaView() {
     costo_calculado: "0",
     precio_cotizado: "0",
     abono: "0",
-    estado: "Por cotizar" as EstadoPedidoMadera,
+    estado: "Aprobado" as EstadoPedidoMadera,
     notas: "",
   });
+
+  // Ordenar activos por orden de llegada (FIFO para lista de espera)
+  const queueIndexMap = useMemo(() => {
+    const active = [...clientesMadera]
+      .filter((c) => c.estado !== "Entregado" && c.estado !== "Por cotizar")
+      .reverse();
+    const map = new Map<string, number>();
+    active.forEach((c, idx) => map.set(c.id, idx + 1));
+    return map;
+  }, [clientesMadera]);
+
+  const metrics = useMemo(() => {
+    const activos = clientesMadera.filter((c) => c.estado !== "Entregado");
+    const faltaAbono50 = activos.filter(
+      (c) => c.estado !== "Por cotizar" && c.precio_cotizado > 0 && c.abono <= 0
+    );
+    const faltaSaldoFinal = activos.filter(
+      (c) => c.precio_cotizado > 0 && c.abono > 0 && c.abono < c.precio_cotizado
+    );
+    const montoFaltaAbono = faltaAbono50.reduce(
+      (acc, c) => acc + Math.round(c.precio_cotizado / 2),
+      0
+    );
+    const saldoTotalPorCobrar = activos.reduce(
+      (acc, c) => acc + Math.max(0, c.precio_cotizado - c.abono),
+      0
+    );
+    return {
+      enCola: activos.filter((c) => c.estado !== "Por cotizar").length,
+      faltaAbonoCount: faltaAbono50.length,
+      faltaSaldoCount: faltaSaldoFinal.length,
+      montoFaltaAbono,
+      saldoTotalPorCobrar,
+    };
+  }, [clientesMadera]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return clientesMadera.filter((c) => {
-      if (estadoFilter !== "Todos" && c.estado !== estadoFilter) return false;
+      if (filter === "Falta 50% Abono") {
+        if (!(c.estado !== "Entregado" && c.estado !== "Por cotizar" && c.precio_cotizado > 0 && c.abono <= 0)) {
+          return false;
+        }
+      } else if (filter === "Falta 50% Saldo") {
+        if (!(c.estado !== "Entregado" && c.precio_cotizado > 0 && c.abono > 0 && c.abono < c.precio_cotizado)) {
+          return false;
+        }
+      } else if (filter !== "Todos" && c.estado !== filter) {
+        return false;
+      }
+
       if (!q) return true;
       return (
         c.nombre.toLowerCase().includes(q) ||
@@ -68,17 +125,7 @@ export function ClientesMaderaView() {
         c.tipo_madera.toLowerCase().includes(q)
       );
     });
-  }, [clientesMadera, search, estadoFilter]);
-
-  const totales = useMemo(() => {
-    const activos = clientesMadera.filter((c) => c.estado !== "Entregado");
-    const saldoPorCobrar = activos.reduce(
-      (acc, c) => acc + Math.max(0, c.precio_cotizado - c.abono),
-      0
-    );
-    const enFabricacion = clientesMadera.filter((c) => c.estado === "En fabricación").length;
-    return { total: clientesMadera.length, enFabricacion, saldoPorCobrar };
-  }, [clientesMadera]);
+  }, [clientesMadera, search, filter]);
 
   const resetForm = () => {
     setForm({
@@ -90,7 +137,7 @@ export function ClientesMaderaView() {
       costo_calculado: "0",
       precio_cotizado: "0",
       abono: "0",
-      estado: "Por cotizar",
+      estado: "Aprobado",
       notas: "",
     });
     setEditingId(null);
@@ -138,24 +185,42 @@ export function ClientesMaderaView() {
     setShowForm(true);
   };
 
-  const copyWhatsApp = async (c: ClienteMadera) => {
-    const text = buildWhatsAppWoodClientMessage(c);
+  const sendOrCopyWhatsApp = async (key: string, phone: string, text: string) => {
+    const waUrl = buildClientWhatsAppUrl(phone, text);
+    if (waUrl) {
+      window.open(waUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
     const ok = await copyTextSafely(text);
     if (ok) {
-      setCopiedId(c.id);
-      setTimeout(() => setCopiedId(null), 2000);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 2000);
     }
+  };
+
+  const log50PercentDeposit = async (c: ClienteMadera) => {
+    const abono50 = Math.round(c.precio_cotizado / 2);
+    await updateClienteMadera(c.id, {
+      abono: abono50,
+      estado: c.estado === "Por cotizar" || c.estado === "Aprobado" ? "En fabricación" : c.estado,
+    });
+  };
+
+  const logFinalBalance = async (c: ClienteMadera) => {
+    await updateClienteMadera(c.id, {
+      abono: c.precio_cotizado,
+    });
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight text-stone-900">
-            Registro de Clientes
+            Lista de Espera y Cobros (50 / 50)
           </h2>
           <p className="text-sm text-stone-500">
-            Historial de clientes que te han comprado o cotizado y estado de cada pedido (Por cotizar, Aprobado, En fabricación, Entregado).
+            Controla tu fila de producción, registra el 50% de abono inicial y envía recordatorios amables del 50% restante.
           </p>
         </div>
         <button
@@ -163,38 +228,79 @@ export function ClientesMaderaView() {
             if (showForm) resetForm();
             else setShowForm(true);
           }}
-          className="inline-flex items-center gap-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white px-4 py-2.5 text-sm font-medium cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white px-4 py-2.5 text-xs font-semibold transition active:scale-[0.98] cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          Nuevo Cliente / Pedido
+          Nuevo Pedido Manual
         </button>
       </div>
 
-      {/* KPIs rápidos */}
+      {/* Recordatorios de cobro accionables */}
+      {(metrics.faltaAbonoCount > 0 || metrics.faltaSaldoCount > 0) && (
+        <div className="rounded-2xl bg-amber-50/90 border border-amber-200/90 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-sm text-amber-950">
+            <BellRing className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>
+              <strong>Recordatorios de cobro:</strong>{" "}
+              {metrics.faltaAbonoCount > 0 && (
+                <span>
+                  {metrics.faltaAbonoCount} esperando 50% de abono inicial
+                  {metrics.faltaSaldoCount > 0 ? " · " : ""}
+                </span>
+              )}
+              {metrics.faltaSaldoCount > 0 && (
+                <span>{metrics.faltaSaldoCount} con 50% saldo restante pendiente</span>
+              )}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {metrics.faltaAbonoCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilter("Falta 50% Abono")}
+                className="px-3 py-1 rounded-full bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-semibold transition cursor-pointer"
+              >
+                Ver falta 50% abono
+              </button>
+            )}
+            {metrics.faltaSaldoCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilter("Falta 50% Saldo")}
+                className="px-3 py-1 rounded-full bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-semibold transition cursor-pointer"
+              >
+                Ver falta 50% saldo
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* KPIs de flujo de caja */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
         <div className="lalu-card p-5">
-          <div className="text-xs font-medium text-stone-500">Total Pedidos</div>
-          <div className="text-2xl font-bold text-stone-950 mt-1">{totales.total}</div>
+          <div className="text-xs font-medium text-stone-500">En Lista de Espera / Taller</div>
+          <div className="text-2xl font-bold text-stone-950 mt-1">{metrics.enCola}</div>
         </div>
         <div className="lalu-card p-5">
-          <div className="text-xs font-medium text-stone-500">En Fabricación</div>
-          <div className="text-2xl font-bold text-amber-700 mt-1">{totales.enFabricacion}</div>
+          <div className="text-xs font-medium text-stone-500">Abonos 50% por Recibir</div>
+          <div className="text-2xl font-bold text-amber-700 mt-1">
+            {formatCLP(metrics.montoFaltaAbono)}
+          </div>
         </div>
         <div className="lalu-card p-5">
-          <div className="text-xs font-medium text-stone-500">Saldo Pendiente por Cobrar</div>
+          <div className="text-xs font-medium text-stone-500">Saldo Total por Cobrar</div>
           <div className="text-2xl font-bold text-emerald-700 mt-1">
-            {formatCLP(totales.saldoPorCobrar)}
+            {formatCLP(metrics.saldoTotalPorCobrar)}
           </div>
         </div>
       </div>
 
+      {/* Formulario crear/editar */}
       {showForm && (
-        <form
-          onSubmit={handleSubmit}
-          className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm space-y-4"
-        >
+        <form onSubmit={handleSubmit} className="lalu-card p-5 space-y-4">
           <h3 className="text-sm font-bold text-stone-900">
-            {editingId ? "Editar Cliente / Pedido" : "Registrar Cliente / Pedido"}
+            {editingId ? "Editar Cliente / Pedido" : "Registrar Cliente en Lista de Espera"}
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div>
@@ -207,7 +313,7 @@ export function ClientesMaderaView() {
                 value={form.nombre}
                 onChange={(e) => setForm({ ...form, nombre: e.target.value })}
                 placeholder="Ej: Camila Soto"
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
               />
             </div>
             <div>
@@ -217,7 +323,7 @@ export function ClientesMaderaView() {
                 value={form.telefono}
                 onChange={(e) => setForm({ ...form, telefono: e.target.value })}
                 placeholder="+56 9 1234 5678"
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
               />
             </div>
             <div>
@@ -227,7 +333,7 @@ export function ClientesMaderaView() {
                 value={form.instagram}
                 onChange={(e) => setForm({ ...form, instagram: e.target.value })}
                 placeholder="@cliente"
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
               />
             </div>
             <div>
@@ -239,7 +345,7 @@ export function ClientesMaderaView() {
                 value={form.tipo_madera}
                 onChange={(e) => setForm({ ...form, tipo_madera: e.target.value })}
                 placeholder="Ej: Lámpara Colgante 1,50m"
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
               />
             </div>
             <div className="sm:col-span-2">
@@ -251,29 +357,18 @@ export function ClientesMaderaView() {
                 value={form.medidas}
                 onChange={(e) => setForm({ ...form, medidas: e.target.value })}
                 placeholder="Ej: Luz cálida 3000K, tensores negros, 1,50m"
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-stone-700 mb-1">
-                Costo Calculado (CLP)
-              </label>
-              <input
-                type="number"
-                value={form.costo_calculado}
-                onChange={(e) => setForm({ ...form, costo_calculado: e.target.value })}
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-stone-700 mb-1">
-                Precio Cotizado (CLP)
+                Precio Total (CLP)
               </label>
               <input
                 type="number"
                 value={form.precio_cotizado}
                 onChange={(e) => setForm({ ...form, precio_cotizado: e.target.value })}
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm font-semibold"
+                className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm font-semibold tabular-nums"
               />
             </div>
             <div>
@@ -284,7 +379,7 @@ export function ClientesMaderaView() {
                 type="number"
                 value={form.abono}
                 onChange={(e) => setForm({ ...form, abono: e.target.value })}
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm tabular-nums"
               />
             </div>
             <div>
@@ -294,7 +389,7 @@ export function ClientesMaderaView() {
                 onChange={(e) =>
                   setForm({ ...form, estado: e.target.value as EstadoPedidoMadera })
                 }
-                className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm"
               >
                 {ESTADOS.map((st) => (
                   <option key={st} value={st}>
@@ -303,14 +398,14 @@ export function ClientesMaderaView() {
                 ))}
               </select>
             </div>
-            <div className="sm:col-span-2">
+            <div className="sm:col-span-3">
               <label className="block text-xs font-medium text-stone-700 mb-1">Notas</label>
               <input
                 type="text"
                 value={form.notas}
                 onChange={(e) => setForm({ ...form, notas: e.target.value })}
-                placeholder="Acabado, fecha de entrega comprometida, despacho..."
-                className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
+                placeholder="Fecha estimada de entrega, despacho, detalles especiales..."
+                className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
               />
             </div>
           </div>
@@ -319,68 +414,88 @@ export function ClientesMaderaView() {
             <button
               type="button"
               onClick={resetForm}
-              className="px-4 py-2 rounded-lg border border-stone-300 text-sm text-stone-700 hover:bg-stone-100 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-stone-300 text-xs font-medium text-stone-700 hover:bg-stone-100 cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer"
             >
-              {editingId ? "Guardar Cambios" : "Guardar Pedido"}
+              {editingId ? "Guardar Cambios" : "Guardar en Lista"}
             </button>
           </div>
         </form>
       )}
 
-      {/* Filtros */}
+      {/* Buscador y filtros */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Buscar cliente, @instagram o producto..."
+            placeholder="Buscar cliente, @instagram o lámpara..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full rounded-xl border border-stone-200 bg-white pl-9 pr-3 py-2 text-sm"
           />
         </div>
         <div className="flex flex-wrap rounded-xl border border-stone-200 bg-white p-1 gap-1">
-          {(["Todos", ...ESTADOS] as const).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setEstadoFilter(tab)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer ${
-                estadoFilter === tab
-                  ? "bg-stone-900 text-white"
-                  : "text-stone-600 hover:bg-stone-100"
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
+          {(["Todos", "Falta 50% Abono", "Falta 50% Saldo", ...ESTADOS] as QuickFilter[]).map(
+            (tab) => (
+              <button
+                key={tab}
+                onClick={() => setFilter(tab)}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
+                  filter === tab
+                    ? "bg-stone-900 text-white"
+                    : "text-stone-600 hover:bg-stone-100"
+                }`}
+              >
+                {tab}
+              </button>
+            )
+          )}
         </div>
       </div>
 
-      {/* Lista de tarjetas */}
+      {/* Lista de tarjetas de producción y cobro */}
       {filtered.length === 0 ? (
         <div className="lalu-card p-10 text-center text-sm text-stone-400">
-          Aún no hay clientes registrados. Crea el primero con el botón &ldquo;Nuevo Cliente / Pedido&rdquo;.
+          No hay pedidos en esta vista. Confirma una cotización desde <strong>3. Cotizador</strong> o crea un pedido manual.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filtered.map((c) => {
-            const saldo = Math.max(0, c.precio_cotizado - c.abono);
+            const total = c.precio_cotizado;
+            const saldo = Math.max(0, total - c.abono);
+            const abono50 = Math.round(total / 2);
+            const pct = total > 0 ? Math.min(100, Math.round((c.abono / total) * 100)) : 0;
+            const queuePos = queueIndexMap.get(c.id);
+
+            const needsInitial50 = total > 0 && c.abono <= 0 && c.estado !== "Entregado";
+            const needsFinal50 = total > 0 && c.abono > 0 && saldo > 0 && c.estado !== "Entregado";
+            const fullyPaid = total > 0 && saldo === 0;
+
             return (
               <div
                 key={c.id}
-                className="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm flex flex-col justify-between space-y-4"
+                className="lalu-card p-5 flex flex-col justify-between space-y-4"
               >
-                <div className="space-y-2">
+                <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h4 className="font-bold text-stone-900 text-base">{c.nombre}</h4>
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-stone-500 mt-0.5">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {queuePos && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-900 text-amber-300 text-[10px] font-bold tabular-nums">
+                            <Clock className="w-3 h-3" />#{queuePos} en espera
+                          </span>
+                        )}
+                        <h4 className="font-bold text-stone-950 text-base truncate">
+                          {c.nombre}
+                        </h4>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-stone-500 mt-1">
                         {c.telefono && (
                           <span className="inline-flex items-center gap-1">
                             <Phone className="w-3 h-3" /> {c.telefono}
@@ -401,7 +516,7 @@ export function ClientesMaderaView() {
                           estado: e.target.value as EstadoPedidoMadera,
                         })
                       }
-                      className={`text-xs font-semibold px-2.5 py-1 rounded-full border cursor-pointer ${
+                      className={`text-xs font-semibold px-2.5 py-1 rounded-full border shrink-0 cursor-pointer ${
                         ESTADO_STYLE[c.estado]
                       }`}
                     >
@@ -413,65 +528,165 @@ export function ClientesMaderaView() {
                     </select>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-stone-50 border border-stone-100 text-xs space-y-1">
+                  <div className="p-3 rounded-xl bg-[#FAF8F5] border border-stone-200/70 text-xs space-y-1">
                     <div>
-                      <span className="font-semibold text-stone-700">Producto:</span>{" "}
-                      <span className="text-stone-800">{c.tipo_madera || "—"}</span>
+                      <span className="font-semibold text-stone-700">Lámpara:</span>{" "}
+                      <span className="text-stone-900">{c.tipo_madera || "—"}</span>
                     </div>
-                    <div>
-                      <span className="font-semibold text-stone-700">Detalle:</span>{" "}
-                      <span className="text-stone-800">{c.medidas || "—"}</span>
-                    </div>
-                    {c.notas && (
-                      <div className="text-stone-500 pt-1 italic">{c.notas}</div>
+                    {c.medidas && (
+                      <div>
+                        <span className="font-semibold text-stone-700">Detalle:</span>{" "}
+                        <span className="text-stone-700">{c.medidas}</span>
+                      </div>
                     )}
+                    {c.notas && c.notas !== c.medidas && (
+                      <div className="text-stone-500 pt-0.5 italic">{c.notas}</div>
+                    )}
+                  </div>
+
+                  {/* Barra de avance de pago 50% / 50% */}
+                  <div className="space-y-1.5 tabular-nums">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-stone-600">
+                        {fullyPaid
+                          ? "Pagado 100%"
+                          : needsInitial50
+                          ? `Falta 50% abono (${formatCLP(abono50)})`
+                          : `Abonado ${pct}% · Resta ${formatCLP(saldo)}`}
+                      </span>
+                      <span className="font-bold text-stone-900">{formatCLP(total)}</span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-stone-100 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          fullyPaid
+                            ? "bg-emerald-500"
+                            : c.abono > 0
+                            ? "bg-amber-500"
+                            : "bg-stone-300"
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div className="space-y-3 pt-2 border-t border-stone-100">
-                  <div className="grid grid-cols-4 gap-2 text-xs">
-                    <div>
-                      <div className="text-stone-400">Costo</div>
-                      <div className="font-medium text-stone-700">
-                        {formatCLP(c.costo_calculado)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-stone-400">Cotizado</div>
-                      <div className="font-bold text-stone-900">
-                        {formatCLP(c.precio_cotizado)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-stone-400">Abono</div>
-                      <div className="font-medium text-emerald-700">{formatCLP(c.abono)}</div>
-                    </div>
-                    <div>
-                      <div className="text-stone-400">Saldo</div>
-                      <div className="font-bold text-amber-700">{formatCLP(saldo)}</div>
-                    </div>
+                {/* Acciones rápidas de cobro 50/50 + recordatorio WA */}
+                <div className="pt-2.5 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {needsInitial50 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void log50PercentDeposit(c)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold transition active:scale-[0.98] cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
+                          Registrar 50% Abono
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            sendOrCopyWhatsApp(
+                              `dep-${c.id}`,
+                              c.telefono,
+                              buildWhatsAppDepositReminder(c)
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-medium transition cursor-pointer"
+                          title={
+                            c.telefono
+                              ? "Abrir WhatsApp del cliente con recordatorio de 50%"
+                              : "Sin teléfono guardado: copiará el mensaje"
+                          }
+                        >
+                          {copiedKey === `dep-${c.id}` ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" /> Copiado
+                            </>
+                          ) : (
+                            <>
+                              <MessageCircle className="w-3.5 h-3.5" /> Recordar 50%
+                            </>
+                          )}
+                        </button>
+                      </>
+                    )}
+
+                    {needsFinal50 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void logFinalBalance(c)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition active:scale-[0.98] cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Cobrar 50% Restante
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            sendOrCopyWhatsApp(
+                              `bal-${c.id}`,
+                              c.telefono,
+                              buildWhatsAppFinalBalanceReminder(c)
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-medium transition cursor-pointer"
+                          title={
+                            c.telefono
+                              ? "Abrir WhatsApp del cliente con recordatorio del 50% restante"
+                              : "Sin teléfono guardado: copiará el mensaje"
+                          }
+                        >
+                          {copiedKey === `bal-${c.id}` ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" /> Copiado
+                            </>
+                          ) : (
+                            <>
+                              <MessageCircle className="w-3.5 h-3.5" /> Recordar Saldo
+                            </>
+                          )}
+                        </button>
+                      </>
+                    )}
+
+                    {fullyPaid && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-semibold">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Pagado 100%
+                      </span>
+                    )}
                   </div>
 
-                  <div className="flex items-center justify-end gap-2">
+                  <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => copyWhatsApp(c)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-medium cursor-pointer"
+                      onClick={() =>
+                        sendOrCopyWhatsApp(
+                          `sum-${c.id}`,
+                          c.telefono,
+                          buildWhatsAppWoodClientMessage(c)
+                        )
+                      }
+                      className="p-1.5 rounded-lg text-stone-500 hover:bg-stone-100 cursor-pointer"
+                      title={
+                        c.telefono
+                          ? "Enviar estado por WhatsApp al cliente"
+                          : "Copiar estado completo para WhatsApp"
+                      }
                     >
-                      {copiedId === c.id ? (
-                        <>
-                          <Check className="w-3.5 h-3.5" /> Copiado
-                        </>
+                      {copiedKey === `sum-${c.id}` ? (
+                        <Check className="w-4 h-4 text-emerald-600" />
                       ) : (
-                        <>
-                          <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
-                        </>
+                        <MessageCircle className="w-4 h-4" />
                       )}
                     </button>
                     <button
                       type="button"
                       onClick={() => startEdit(c)}
-                      className="p-1.5 rounded-lg text-stone-600 hover:bg-stone-100 cursor-pointer"
+                      className="p-1.5 rounded-lg text-stone-500 hover:bg-stone-100 cursor-pointer"
                       title="Editar"
                     >
                       <Edit2 className="w-4 h-4" />

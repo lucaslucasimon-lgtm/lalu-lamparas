@@ -6,6 +6,7 @@
   --surface: #ffffff;
   --accent: #d97706;
   --gold: #eab308;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @theme inline {

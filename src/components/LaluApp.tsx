@@ -30,10 +30,10 @@ const TABS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { key: "madera", label: "1. Madera", icon: Trees },
-  { key: "lamparas", label: "2. Armador Lámparas", icon: LampCeiling },
+  { key: "lamparas", label: "2. Armador", icon: LampCeiling },
   { key: "cotizador", label: "3. Cotizador", icon: Calculator },
+  { key: "clientes", label: "4. Lista de Espera", icon: Users },
   { key: "componentes", label: "Componentes", icon: Package },
-  { key: "clientes", label: "Clientes", icon: Users },
 ];
 
 function AppShell() {
@@ -63,11 +63,15 @@ function AppShell() {
     notas: string;
   } | null>(null);
 
+  const pendingPaymentsCount = clientesMadera.filter(
+    (c) => c.estado !== "Entregado" && c.precio_cotizado > 0 && c.abono < c.precio_cotizado
+  ).length;
+
   const tabCounts: Partial<Record<TabKey, number>> = {
     lamparas: lamparas.length,
     cotizador: cotizaciones.length,
     componentes: componentes.length,
-    clientes: clientesMadera.length,
+    clientes: pendingPaymentsCount > 0 ? pendingPaymentsCount : clientesMadera.length,
   };
 
   const handleAddWoodToLampara = (piezas: PiezaMadera[]) => {
@@ -212,6 +216,7 @@ function AppShell() {
           <CotizadorView
             incomingQuote={incomingQuote}
             onClearIncomingQuote={() => setIncomingQuote(null)}
+            onOrderConfirmed={() => setActiveTab("clientes")}
           />
         )}
 

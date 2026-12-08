@@ -19,6 +19,20 @@ export function getWhatsAppChatUrl(extraMessage?: string): string {
   return `https://wa.me/${LALU_CONTACT.whatsappNumber}?text=${encodeURIComponent(base)}`;
 }
 
+export function normalizeChilePhone(phone: string): string | null {
+  const digits = (phone || "").replace(/\D/g, "");
+  if (digits.length < 8) return null;
+  if (digits.startsWith("56")) return digits;
+  if (digits.length === 9 && digits.startsWith("9")) return `56${digits}`;
+  return digits;
+}
+
+export function buildClientWhatsAppUrl(phone: string, text: string): string | null {
+  const normalized = normalizeChilePhone(phone);
+  if (!normalized) return null;
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(text)}`;
+}
+
 export async function copyTextSafely(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
@@ -326,7 +340,7 @@ export function buildWhatsAppWoodClientMessage(cliente: ClienteMadera): string {
     `📝 *Detalle:* ${cliente.medidas || "—"}`,
     `📌 *Estado:* ${cliente.estado}`,
     "",
-    `💵 *Precio Cotizado:* ${formatCLP(cliente.precio_cotizado)}`,
+    `💵 *Precio Total:* ${formatCLP(cliente.precio_cotizado)}`,
     `✅ *Abono registrado:* ${formatCLP(cliente.abono)}`,
     `⏳ *Saldo pendiente:* ${formatCLP(saldo)}`,
     "",
@@ -335,5 +349,47 @@ export function buildWhatsAppWoodClientMessage(cliente: ClienteMadera): string {
     `${LALU_CONTACT.banco} · ${LALU_CONTACT.tipoCuenta} N° ${LALU_CONTACT.numeroCuenta}`,
     LALU_CONTACT.email,
     ...(cliente.notas ? ["", `📝 *Notas:* ${cliente.notas}`] : []),
+  ].join("\n");
+}
+
+export function buildWhatsAppDepositReminder(cliente: ClienteMadera): string {
+  const abono50 = Math.round(cliente.precio_cotizado / 2);
+  return [
+    `Hola ${cliente.nombre}! Qué alegría confirmar tu pedido de *${cliente.tipo_madera || "lámpara artesanal"}* en *${LALU_CONTACT.brand}* ✨`,
+    "",
+    `Para agendar tu cupo en la lista de fabricación del taller, te comparto el detalle del *50% de abono inicial*:`,
+    "",
+    `💵 *Total pedido:* ${formatCLP(cliente.precio_cotizado)}`,
+    `✅ *Abono inicial (50%):* *${formatCLP(abono50)}*`,
+    `⏳ *Saldo restante contra entrega (50%):* ${formatCLP(cliente.precio_cotizado - abono50)}`,
+    "",
+    "🏦 *Datos para transferencia:*",
+    `${LALU_CONTACT.razonSocial} · RUT ${LALU_CONTACT.rut}`,
+    `${LALU_CONTACT.banco} · ${LALU_CONTACT.tipoCuenta}`,
+    `N° ${LALU_CONTACT.numeroCuenta}`,
+    `Comprobante a: ${LALU_CONTACT.email}`,
+    "",
+    "Apenas me envíes el comprobante queda agendada en taller 🙌",
+  ].join("\n");
+}
+
+export function buildWhatsAppFinalBalanceReminder(cliente: ClienteMadera): string {
+  const saldo = Math.max(0, cliente.precio_cotizado - cliente.abono);
+  return [
+    `Hola ${cliente.nombre}! Te escribo desde *${LALU_CONTACT.brand}* para contarte que tu *${cliente.tipo_madera || "lámpara"}* ya está en etapa final / lista para coordinar entrega ✨`,
+    "",
+    `Te comparto el resumen del *saldo restante (50%)* para coordinar el despacho o retiro:`,
+    "",
+    `💵 *Total pedido:* ${formatCLP(cliente.precio_cotizado)}`,
+    `✅ *Abono ya recibido:* ${formatCLP(cliente.abono)}`,
+    `⏳ *Saldo pendiente:* *${formatCLP(saldo)}*`,
+    "",
+    "🏦 *Datos para transferencia:*",
+    `${LALU_CONTACT.razonSocial} · RUT ${LALU_CONTACT.rut}`,
+    `${LALU_CONTACT.banco} · ${LALU_CONTACT.tipoCuenta}`,
+    `N° ${LALU_CONTACT.numeroCuenta}`,
+    `Comprobante a: ${LALU_CONTACT.email}`,
+    "",
+    "¡Quedo atento para coordinar la entrega! 🙌",
   ].join("\n");
 }

@@ -3,9 +3,13 @@ import "./globals.css";
 import { StoreProvider } from "@/lib/store";
 
 export const metadata: Metadata = {
-  title: "Lalú Lámparas — Cotizador & Madera a Pedido",
+  title: "Lalú Lámparas — Cotizador & Lista de Espera",
   description:
-    "Sistema de cálculo de madera, armado de lámparas, cotizador con IVA y gestión de clientes de madera a pedido.",
+    "Sistema de cálculo de madera, armado de lámparas, cotizador con IVA y lista de espera con cobros 50/50.",
+  icons: {
+    icon: "/logo-lalu.png",
+    apple: "/logo-lalu.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

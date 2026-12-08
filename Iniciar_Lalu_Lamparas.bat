@@ -1,7 +1,13 @@
 @echo off
 title Lalu Lamparas
-cd /d "%~dp0"
-echo Iniciando Lalu Lamparas en http://localhost:3000 ...
-start "" http://localhost:3000
-npm.cmd run dev
-pause
+where chrome >nul 2>&1
+if %errorlevel%==0 (
+  start "" chrome --app=https://lalu-lamparas.vercel.app
+  exit /b
+)
+where msedge >nul 2>&1
+if %errorlevel%==0 (
+  start "" msedge --app=https://lalu-lamparas.vercel.app
+  exit /b
+)
+start "" https://lalu-lamparas.vercel.app

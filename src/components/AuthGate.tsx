@@ -7,7 +7,7 @@ import { UiverseLoader } from "./ui/UiverseControls";
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { isCloud, user, loading, signIn } = useStore();
-  const [email, setEmail] = useState("lucaslucasimon@gmail.com");
+  const [email, setEmail] = useState("lalulamparas@gmail.com");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -63,7 +63,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="lucaslucasimon@gmail.com"
+              placeholder="lalulamparas@gmail.com"
               className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
           </div>

@@ -11,6 +11,7 @@ import {
   LogOut,
   Cloud,
   HardDrive,
+  RefreshCw,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import type { LamparaItem, PiezaMadera } from "@/lib/types";
@@ -39,6 +40,8 @@ const TABS: Array<{
 function AppShell() {
   const {
     isCloud,
+    syncing,
+    refreshCloud,
     user,
     signOut,
     error,
@@ -106,8 +109,21 @@ function AppShell() {
           </div>
 
           <div className="flex items-center gap-2">
+            {isCloud && (
+              <button
+                type="button"
+                onClick={() => void refreshCloud()}
+                disabled={syncing}
+                className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 hover:bg-stone-200/80 px-2.5 py-1.5 text-xs font-medium text-stone-700 transition cursor-pointer disabled:opacity-60"
+                title="Sincronizar ahora con Supabase"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin text-amber-600" : ""}`} />
+                <span className="hidden sm:inline">{syncing ? "Sincronizando..." : "Sincronizar"}</span>
+              </button>
+            )}
+
             <span
-              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-medium border ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-medium border ${
                 isCloud
                   ? "bg-stone-50 text-emerald-700 border-stone-200"
                   : "bg-amber-50 text-amber-800 border-amber-200"
@@ -115,7 +131,7 @@ function AppShell() {
               title={
                 isCloud
                   ? "Conectado a Supabase en la nube"
-                  : "Modo local (configura .env.local para conectar Supabase)"
+                  : "Modo local (no sincroniza con celular; usa lalu-lamparas.vercel.app)"
               }
             >
               {isCloud ? <Cloud className="w-3.5 h-3.5" /> : <HardDrive className="w-3.5 h-3.5" />}

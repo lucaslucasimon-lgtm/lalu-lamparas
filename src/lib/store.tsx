@@ -14,8 +14,10 @@ import type {
 
 interface StoreContextValue {
   loading: boolean;
+  syncing: boolean;
   error: string | null;
   clearError: () => void;
+  refreshCloud: () => Promise<void>;
   isCloud: boolean;
   user: User | null;
   signIn: (email: string, password: string) => Promise<string | null>;
@@ -94,6 +96,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const supabase = getSupabaseBrowserClient();
 
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
 
@@ -130,31 +133,68 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [isCloud, config, componentes, lamparas, cotizaciones, clientesMadera]
   );
 
-  const loadCloudData = useCallback(async () => {
-    if (!supabase) return;
-    setLoading(true);
-    try {
-      const [cfgRes, compRes, lampRes, cotRes, cliRes] = await Promise.all([
-        supabase.from("lalu_config").select("*").eq("id", 1).maybeSingle(),
-        supabase.from("componentes").select("*").order("created_at", { ascending: true }),
-        supabase.from("lamparas").select("*").order("created_at", { ascending: false }),
-        supabase.from("cotizaciones").select("*").order("created_at", { ascending: false }),
-        supabase.from("clientes_madera").select("*").order("created_at", { ascending: false }),
-      ]);
+  const loadCloudData = useCallback(
+    async (silent = false) => {
+      if (!supabase) return;
+      if (silent) setSyncing(true);
+      else setLoading(true);
+      try {
+        const [cfgRes, compRes, lampRes, cotRes, cliRes] = await Promise.all([
+          supabase.from("lalu_config").select("*").eq("id", 1).maybeSingle(),
+          supabase.from("componentes").select("*").order("created_at", { ascending: true }),
+          supabase.from("lamparas").select("*").order("created_at", { ascending: false }),
+          supabase.from("cotizaciones").select("*").order("created_at", { ascending: false }),
+          supabase.from("clientes_madera").select("*").order("created_at", { ascending: false }),
+        ]);
 
-      const firstErr =
-        cfgRes.error || compRes.error || lampRes.error || cotRes.error || cliRes.error;
-      if (firstErr) setError(firstErr.message);
+        const firstErr =
+          cfgRes.error || compRes.error || lampRes.error || cotRes.error || cliRes.error;
+        if (firstErr) setError(firstErr.message);
 
-      if (cfgRes.data) setConfig(cfgRes.data as LaluConfig);
-      if (compRes.data) setComponentes(compRes.data as Componente[]);
-      if (lampRes.data) setLamparas(lampRes.data as Lampara[]);
-      if (cotRes.data) setCotizaciones(cotRes.data as Cotizacion[]);
-      if (cliRes.data) setClientesMadera(cliRes.data as ClienteMadera[]);
-    } finally {
-      setLoading(false);
-    }
-  }, [supabase]);
+        if (cfgRes.data) setConfig(cfgRes.data as LaluConfig);
+        if (compRes.data) setComponentes(compRes.data as Componente[]);
+        if (lampRes.data) setLamparas(lampRes.data as Lampara[]);
+        if (cotRes.data) setCotizaciones(cotRes.data as Cotizacion[]);
+        if (cliRes.data) setClientesMadera(cliRes.data as ClienteMadera[]);
+      } finally {
+        if (silent) setSyncing(false);
+        else setLoading(false);
+      }
+    },
+    [supabase]
+  );
+
+  const refreshCloud = useCallback(async () => {
+    if (!isCloud || !user) return;
+    await loadCloudData(true);
+  }, [isCloud, user, loadCloudData]);
+
+  // Sincronización automática entre PC y celular al volver a la ventana y cada 30s
+  useEffect(() => {
+    if (!isCloud || !user) return;
+    let lastSync = Date.now();
+
+    const triggerSync = () => {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastSync < 3000) return;
+      lastSync = now;
+      void loadCloudData(true);
+    };
+
+    const onFocus = () => triggerSync();
+    const onVisibility = () => triggerSync();
+
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    const interval = window.setInterval(triggerSync, 30000);
+
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.clearInterval(interval);
+    };
+  }, [isCloud, user, loadCloudData]);
 
   const checkErr = useCallback(
     (res: { error: { message: string } | null }) => {
@@ -417,8 +457,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     <StoreContext.Provider
       value={{
         loading,
+        syncing,
         error,
         clearError,
+        refreshCloud,
         isCloud,
         user,
         signIn,

@@ -7,7 +7,7 @@ import { UiverseLoader } from "./ui/UiverseControls";
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { isCloud, user, loading, signIn } = useStore();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState("lucaslucasimon@gmail.com");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);

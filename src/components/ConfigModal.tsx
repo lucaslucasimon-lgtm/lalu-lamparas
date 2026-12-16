@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Save, Database } from "lucide-react";
+import { X, Save, Database, KeyRound } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export function ConfigModal({ onClose }: { onClose: () => void }) {
-  const { config, updateConfig, importExcelSeed, componentes, cotizaciones } = useStore();
+  const { config, updateConfig, importExcelSeed, componentes, cotizaciones, isCloud } = useStore();
 
   const [valorHora, setValorHora] = useState(String(config.valor_hora));
   const [margenBase, setMargenBase] = useState(String(Math.round(config.margen_base * 100)));
@@ -19,6 +20,30 @@ export function ConfigModal({ onClose }: { onClose: () => void }) {
   const [tasaUsd, setTasaUsd] = useState(String(config.tasa_usd));
   const [saving, setSaving] = useState(false);
   const [seeding, setSeeding] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [pwMsg, setPwMsg] = useState<string | null>(null);
+  const [updatingPw, setUpdatingPw] = useState(false);
+
+  const handleChangePassword = async () => {
+    if (newPassword.length < 6) {
+      setPwMsg("La contraseña debe tener al menos 6 caracteres.");
+      return;
+    }
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    setUpdatingPw(true);
+    setPwMsg(null);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) setPwMsg(error.message);
+      else {
+        setNewPassword("");
+        setPwMsg("Contraseña actualizada correctamente.");
+      }
+    } finally {
+      setUpdatingPw(false);
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,6 +189,34 @@ export function ConfigModal({ onClose }: { onClose: () => void }) {
                 <Database className="w-3.5 h-3.5" />
                 {seeding ? "Importando..." : "Importar Excel"}
               </button>
+            </div>
+          )}
+
+          {isCloud && (
+            <div className="pt-3 border-t border-stone-200 space-y-2">
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-stone-700">
+                <KeyRound className="w-3.5 h-3.5 text-amber-600" />
+                Cambiar Contraseña de Acceso
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  minLength={6}
+                  placeholder="Nueva contraseña (mín. 6 caracteres)"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="flex-1 rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-900"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleChangePassword()}
+                  disabled={updatingPw || !newPassword}
+                  className="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-700 text-white text-xs font-medium cursor-pointer disabled:opacity-40"
+                >
+                  {updatingPw ? "Guardando..." : "Actualizar"}
+                </button>
+              </div>
+              {pwMsg && <p className="text-xs text-stone-600">{pwMsg}</p>}
             </div>
           )}
 

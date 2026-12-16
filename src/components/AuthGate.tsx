@@ -6,12 +6,10 @@ import { useStore } from "@/lib/store";
 import { UiverseLoader } from "./ui/UiverseControls";
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
-  const { isCloud, user, loading, signIn, signUp } = useStore();
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const { isCloud, user, loading, signIn } = useStore();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (loading) {
@@ -29,17 +27,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setInfo(null);
     setSubmitting(true);
     try {
-      if (mode === "login") {
-        const err = await signIn(email, password);
-        if (err) setError(err);
-      } else {
-        const err = await signUp(email, password);
-        if (err) setError(err);
-        else setInfo("Cuenta creada. Revisa tu correo si Supabase solicita confirmación, o inicia sesión.");
-      }
+      const err = await signIn(email, password);
+      if (err) setError("Correo o contraseña incorrectos.");
     } finally {
       setSubmitting(false);
     }
@@ -57,69 +48,55 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           />
           <div>
             <h1 className="text-xl font-bold tracking-tight text-stone-950">Lalú Lámparas</h1>
-            <p className="text-xs text-stone-500">Taller, Cotizador & Madera a Pedido</p>
+            <p className="text-xs text-stone-500">Acceso privado · Taller & Cotizador</p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-medium text-stone-700 mb-1">Correo electrónico</label>
+            <label className="block text-xs font-medium text-stone-700 mb-1">
+              Correo electrónico
+            </label>
             <input
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="taller@lalulamparas.cl"
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              placeholder="lucaslucasimon@gmail.com"
+              className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-stone-700 mb-1">Contraseña</label>
+            <label className="block text-xs font-medium text-stone-700 mb-1">
+              Contraseña
+            </label>
             <input
               type="password"
               required
-              minLength={6}
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
           </div>
 
           {error && (
-            <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-2.5">
+            <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl p-2.5">
               {error}
-            </div>
-          )}
-          {info && (
-            <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5">
-              {info}
             </div>
           )}
 
           <button
             type="submit"
             disabled={submitting}
-            className="w-full flex items-center justify-center gap-2 rounded-lg bg-stone-900 hover:bg-stone-800 text-white py-2.5 text-sm font-medium transition cursor-pointer disabled:opacity-50"
+            className="w-full flex items-center justify-center gap-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white py-2.5 text-sm font-medium transition active:scale-[0.98] cursor-pointer disabled:opacity-50"
           >
             <Lock className="w-4 h-4" />
-            {submitting ? "Procesando..." : mode === "login" ? "Ingresar al Taller" : "Crear Cuenta"}
+            {submitting ? "Ingresando..." : "Ingresar al Taller"}
           </button>
         </form>
-
-        <div className="mt-5 text-center">
-          <button
-            type="button"
-            onClick={() => {
-              setMode(mode === "login" ? "register" : "login");
-              setError(null);
-              setInfo(null);
-            }}
-            className="text-xs text-stone-500 hover:text-amber-700 underline cursor-pointer"
-          >
-            {mode === "login" ? "¿Primera vez? Crear cuenta privada" : "Ya tengo cuenta, iniciar sesión"}
-          </button>
-        </div>
       </div>
     </div>
   );

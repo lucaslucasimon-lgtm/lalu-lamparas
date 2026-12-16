@@ -21,7 +21,6 @@ interface StoreContextValue {
   isCloud: boolean;
   user: User | null;
   signIn: (email: string, password: string) => Promise<string | null>;
-  signUp: (email: string, password: string) => Promise<string | null>;
   signOut: () => Promise<void>;
   importExcelSeed: () => Promise<void>;
 
@@ -258,12 +257,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return err ? err.message : null;
   };
 
-  const signUp = async (email: string, password: string) => {
-    if (!supabase) return "Supabase no configurado";
-    const { error: err } = await supabase.auth.signUp({ email, password });
-    return err ? err.message : null;
-  };
-
   const signOut = async () => {
     if (!supabase) return;
     await supabase.auth.signOut();
@@ -464,7 +457,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         isCloud,
         user,
         signIn,
-        signUp,
         signOut,
         importExcelSeed,
         config,

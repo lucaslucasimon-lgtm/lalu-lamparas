@@ -37,5 +37,7 @@ assert.ok(exportSrc.includes("Ohlalu SpA"), "Falta razón social Ohlalu SpA");
 assert.ok(exportSrc.includes("77.614.558-0"), "Falta RUT Ohlalu SpA");
 assert.ok(exportSrc.includes("00-038-56263-27"), "Falta cuenta Banco de Chile");
 assert.ok(exportSrc.includes("56922278249"), "Falta número WhatsApp Lalú");
+assert.ok(exportSrc.includes("hola@lalulamparas.com"), "Falta correo hola@lalulamparas.com");
+assert.ok(!exportSrc.includes("lalulamparas@gmail.com"), "No debe quedar lalulamparas@gmail.com en export.ts");
 
 console.log("OK: calculations and bank/WhatsApp constants verified");

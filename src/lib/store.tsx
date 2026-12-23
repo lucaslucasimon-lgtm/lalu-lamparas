@@ -39,6 +39,7 @@ interface StoreContextValue {
 
   cotizaciones: Cotizacion[];
   addCotizacion: (item: Omit<Cotizacion, "id">) => Promise<void>;
+  updateCotizacion: (id: string, patch: Partial<Cotizacion>) => Promise<void>;
   deleteCotizacion: (id: string) => Promise<void>;
 
   clientesMadera: ClienteMadera[];
@@ -75,8 +76,12 @@ function buildLocalSeed() {
     lamparas: [] as Lampara[],
     cotizaciones: seedData.quotes.map((q, idx) => ({
       id: `quote-${idx + 1}`,
+      numero_cotizacion: idx + 1,
       descripcion: q.descripcion,
       cliente_nombre: "",
+      cliente_correo: "",
+      cliente_telefono: "",
+      cliente_ciudad: "",
       lampara_id: null,
       costo_materiales: q.costo_materiales,
       horas: q.horas,
@@ -378,19 +383,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addCotizacion = async (item: Omit<Cotizacion, "id">) => {
+    const maxNum = cotizaciones.reduce(
+      (max, c, idx) => Math.max(max, c.numero_cotizacion ?? idx + 1),
+      0
+    );
+    const nextNum = item.numero_cotizacion ?? maxNum + 1;
+    const withNum = { ...item, numero_cotizacion: nextNum };
+
     if (isCloud && supabase) {
-      const res = await supabase.from("cotizaciones").insert(item).select().single();
+      const res = await supabase.from("cotizaciones").insert(withNum).select().single();
       if (!checkErr(res) && res.data) {
         setCotizaciones((prev) => [res.data as Cotizacion, ...prev]);
       }
     } else {
       const created: Cotizacion = {
-        ...item,
+        ...withNum,
         id: crypto.randomUUID(),
         created_at: new Date().toISOString(),
       };
       const next = [created, ...cotizaciones];
       setCotizaciones(next);
+      persistLocal({ cotizaciones: next });
+    }
+  };
+
+  const updateCotizacion = async (id: string, patch: Partial<Cotizacion>) => {
+    const next = cotizaciones.map((c) => (c.id === id ? { ...c, ...patch } : c));
+    setCotizaciones(next);
+    if (isCloud && supabase) {
+      const res = await supabase.from("cotizaciones").update(patch).eq("id", id);
+      checkErr(res);
+    } else {
       persistLocal({ cotizaciones: next });
     }
   };
@@ -471,6 +494,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         deleteLampara,
         cotizaciones,
         addCotizacion,
+        updateCotizacion,
         deleteCotizacion,
         clientesMadera,
         addClienteMadera,

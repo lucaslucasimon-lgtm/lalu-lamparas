@@ -70,8 +70,12 @@ export interface Lampara {
 
 export interface Cotizacion {
   id: string;
+  numero_cotizacion?: number | null;
   descripcion: string;
   cliente_nombre: string;
+  cliente_correo?: string;
+  cliente_telefono?: string;
+  cliente_ciudad?: string;
   lampara_id?: string | null;
   costo_materiales: number;
   horas: number;

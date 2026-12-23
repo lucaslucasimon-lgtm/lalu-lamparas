@@ -59,8 +59,12 @@ create table if not exists public.lamparas (
 -- 5. Cotizador
 create table if not exists public.cotizaciones (
   id uuid primary key default gen_random_uuid(),
+  numero_cotizacion integer,
   descripcion text not null,
   cliente_nombre text not null default '',
+  cliente_correo text not null default '',
+  cliente_telefono text not null default '',
+  cliente_ciudad text not null default '',
   lampara_id uuid references public.lamparas(id) on delete set null,
   costo_materiales numeric not null default 0,
   horas numeric not null default 0,
@@ -106,3 +110,13 @@ create policy "Authenticated full access cotizaciones" on public.cotizaciones
   for all to authenticated using (true) with check (true);
 create policy "Authenticated full access clientes_madera" on public.clientes_madera
   for all to authenticated using (true) with check (true);
+
+grant usage on schema public to authenticated;
+grant all on table
+  public.lalu_config,
+  public.componentes,
+  public.madera_tablas,
+  public.lamparas,
+  public.cotizaciones,
+  public.clientes_madera
+to authenticated;

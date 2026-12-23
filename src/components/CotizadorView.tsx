@@ -13,6 +13,8 @@ import {
   LampCeiling,
   CheckCircle2,
   X,
+  Edit2,
+  Copy,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { calcCotizacion, formatCLP, formatNumber } from "@/lib/calculations";
@@ -21,7 +23,9 @@ import {
   buildWhatsAppQuoteMessage,
   copyTextSafely,
   downloadQuotePDF,
+  formatQuoteNumber,
 } from "@/lib/export";
+import type { Cotizacion } from "@/lib/types";
 import { UiverseGoldButton, UiverseSwitch } from "./ui/UiverseControls";
 
 interface CotizadorViewProps {
@@ -56,12 +60,20 @@ export function CotizadorView({
     lamparas,
     cotizaciones,
     addCotizacion,
+    updateCotizacion,
     deleteCotizacion,
     addClienteMadera,
   } = useStore();
 
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingNumero, setEditingNumero] = useState<number | null>(null);
+  const [allowEditMateriales, setAllowEditMateriales] = useState(false);
+
   const [descripcion, setDescripcion] = useState("");
   const [clienteNombre, setClienteNombre] = useState("");
+  const [clienteCorreo, setClienteCorreo] = useState("");
+  const [clienteTelefono, setClienteTelefono] = useState("");
+  const [clienteCiudad, setClienteCiudad] = useState("");
   const [lamparaId, setLamparaId] = useState<string | null>(null);
   const [costoMateriales, setCostoMateriales] = useState(0);
   const [horas, setHoras] = useState("6");
@@ -71,9 +83,43 @@ export function CotizadorView({
   const [search, setSearch] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [formNotice, setFormNotice] = useState<string | null>(null);
 
   const [confirmDraft, setConfirmDraft] = useState<ConfirmOrderDraft | null>(null);
   const [confirming, setConfirming] = useState(false);
+
+  const nextNumero = useMemo(
+    () =>
+      cotizaciones.reduce(
+        (max, c, idx) => Math.max(max, c.numero_cotizacion ?? idx + 1),
+        0
+      ) + 1,
+    [cotizaciones]
+  );
+
+  const activeNumero = editingId ? editingNumero : nextNumero;
+
+  const showNotice = (msg: string) => {
+    setFormNotice(msg);
+    setTimeout(() => setFormNotice(null), 3000);
+  };
+
+  const resetForm = () => {
+    setEditingId(null);
+    setEditingNumero(null);
+    setAllowEditMateriales(false);
+    setDescripcion("");
+    setClienteNombre("");
+    setClienteCorreo("");
+    setClienteTelefono("");
+    setClienteCiudad("");
+    setLamparaId(null);
+    setCostoMateriales(0);
+    setHoras("6");
+    setPiezaUnica(false);
+    setMaderaRescatada(false);
+    setNotas("");
+  };
 
   useEffect(() => {
     if (incomingQuote) {
@@ -115,33 +161,71 @@ export function CotizadorView({
     return cotizaciones.filter(
       (c) =>
         c.descripcion.toLowerCase().includes(q) ||
-        c.cliente_nombre.toLowerCase().includes(q)
+        c.cliente_nombre.toLowerCase().includes(q) ||
+        (c.cliente_ciudad || "").toLowerCase().includes(q) ||
+        (c.cliente_correo || "").toLowerCase().includes(q) ||
+        formatQuoteNumber(c.numero_cotizacion).toLowerCase().includes(q)
     );
   }, [cotizaciones, search]);
+
+  const loadQuoteToForm = (q: Cotizacion, fallbackNum: number, mode: "edit" | "copy") => {
+    setDescripcion(q.descripcion);
+    setClienteNombre(q.cliente_nombre || "");
+    setClienteCorreo(q.cliente_correo || "");
+    setClienteTelefono(q.cliente_telefono || "");
+    setClienteCiudad(q.cliente_ciudad || "");
+    setLamparaId(q.lampara_id ?? null);
+    setCostoMateriales(q.costo_materiales);
+    setHoras(String(q.horas));
+    setPiezaUnica(Boolean(q.pieza_unica));
+    setMaderaRescatada(Boolean(q.madera_rescatada));
+    setNotas(q.notas || "");
+    setAllowEditMateriales(true);
+
+    if (mode === "edit") {
+      setEditingId(q.id);
+      setEditingNumero(q.numero_cotizacion ?? fallbackNum);
+      showNotice(`Editando Cotización ${formatQuoteNumber(q.numero_cotizacion ?? fallbackNum)}`);
+    } else {
+      setEditingId(null);
+      setEditingNumero(null);
+      showNotice(
+        `Copiada desde ${formatQuoteNumber(q.numero_cotizacion ?? fallbackNum)}. Ajusta los datos y guarda como nueva.`
+      );
+    }
+
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!descripcion.trim()) return;
     setSaving(true);
     try {
-      await addCotizacion({
+      const payload = {
         descripcion: descripcion.trim(),
         cliente_nombre: clienteNombre.trim(),
+        cliente_correo: clienteCorreo.trim(),
+        cliente_telefono: clienteTelefono.trim(),
+        cliente_ciudad: clienteCiudad.trim(),
         lampara_id: lamparaId,
         costo_materiales: costoMateriales,
         horas: Number(horas) || 0,
         pieza_unica: piezaUnica,
         madera_rescatada: maderaRescatada,
         notas: notas.trim(),
-      });
-      setDescripcion("");
-      setClienteNombre("");
-      setLamparaId(null);
-      setCostoMateriales(0);
-      setHoras("6");
-      setPiezaUnica(false);
-      setMaderaRescatada(false);
-      setNotas("");
+      };
+
+      if (editingId) {
+        await updateCotizacion(editingId, payload);
+        showNotice(`Cotización ${formatQuoteNumber(editingNumero)} actualizada.`);
+      } else {
+        await addCotizacion({ ...payload, numero_cotizacion: nextNumero });
+        showNotice(`Cotización ${formatQuoteNumber(nextNumero)} guardada.`);
+      }
+      resetForm();
     } finally {
       setSaving(false);
     }
@@ -150,6 +234,8 @@ export function CotizadorView({
   const openConfirmModal = (payload: {
     descripcion: string;
     cliente_nombre: string;
+    cliente_telefono?: string;
+    cliente_ciudad?: string;
     costo_materiales: number;
     horas: number;
     pieza_unica: boolean;
@@ -163,14 +249,21 @@ export function CotizadorView({
       payload.madera_rescatada,
       config
     );
+    const notasConCiudad = [
+      payload.cliente_ciudad?.trim() ? `Ciudad: ${payload.cliente_ciudad.trim()}` : "",
+      payload.notas?.trim() || "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
     setConfirmDraft({
       descripcion: payload.descripcion,
       cliente_nombre: payload.cliente_nombre,
-      telefono: "",
+      telefono: payload.cliente_telefono ?? "",
       instagram: "",
       costo_base: Math.round(calc.costoTotalBase),
       precio_sugerido: calc.precioSugerido,
-      notas: payload.notas,
+      notas: notasConCiudad,
       abono_pagado: false,
     });
   };
@@ -213,8 +306,12 @@ export function CotizadorView({
   };
 
   const currentPayload = {
+    numero_cotizacion: activeNumero,
     descripcion: descripcion.trim() || "Cotización Lalú Lámparas",
     cliente_nombre: clienteNombre.trim(),
+    cliente_correo: clienteCorreo.trim(),
+    cliente_telefono: clienteTelefono.trim(),
+    cliente_ciudad: clienteCiudad.trim(),
     costo_materiales: costoMateriales,
     horas: Number(horas) || 0,
     pieza_unica: piezaUnica,
@@ -224,13 +321,26 @@ export function CotizadorView({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-semibold tracking-tight text-stone-900">
-          Cotizador
-        </h2>
-        <p className="text-sm text-stone-500">
-          Calcula el precio final con IVA, envía la cotización al cliente (PDF o WhatsApp) y cuando confirme, pásala en 1 clic a tu <strong>Lista de Espera</strong>.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-2xl font-semibold tracking-tight text-stone-900">
+              Cotizador
+            </h2>
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900 tabular-nums">
+              {formatQuoteNumber(activeNumero)}
+            </span>
+          </div>
+          <p className="text-sm text-stone-500">
+            Calcula el precio final con IVA, envía la cotización al cliente (PDF o WhatsApp) y cuando confirme, pásala en 1 clic a tu <strong>Lista de Espera</strong>.
+          </p>
+        </div>
+        {formNotice && (
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            {formNotice}
+          </span>
+        )}
       </div>
 
       {/* Calculadora en vivo */}
@@ -239,6 +349,21 @@ export function CotizadorView({
         className="lalu-card p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-3 gap-6"
       >
         <div className="lg:col-span-2 space-y-4">
+          {editingId && (
+            <div className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-amber-900 tabular-nums">
+                Editando Cotización {formatQuoteNumber(editingNumero)}
+              </span>
+              <button
+                type="button"
+                onClick={resetForm}
+                className="inline-flex items-center gap-1 text-xs font-medium text-amber-800 hover:text-amber-950 underline cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                Cancelar edición
+              </button>
+            </div>
+          )}
           {lamparas.length > 0 && (
             <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 flex flex-col sm:flex-row sm:items-center gap-2.5">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-900 shrink-0">
@@ -288,6 +413,42 @@ export function CotizadorView({
             </div>
             <div>
               <label className="block text-xs font-medium text-stone-600 mb-1">
+                Correo cliente
+              </label>
+              <input
+                type="email"
+                placeholder="cliente@correo.cl"
+                value={clienteCorreo}
+                onChange={(e) => setClienteCorreo(e.target.value)}
+                className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm text-stone-900 focus:bg-white transition"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-stone-600 mb-1">
+                WhatsApp / Teléfono cliente
+              </label>
+              <input
+                type="text"
+                placeholder="+56 9 ..."
+                value={clienteTelefono}
+                onChange={(e) => setClienteTelefono(e.target.value)}
+                className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm text-stone-900 focus:bg-white transition"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-stone-600 mb-1">
+                Ciudad cliente
+              </label>
+              <input
+                type="text"
+                placeholder="Ej: Santiago, Punta Arenas"
+                value={clienteCiudad}
+                onChange={(e) => setClienteCiudad(e.target.value)}
+                className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm text-stone-900 focus:bg-white transition"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-stone-600 mb-1">
                 Horas de Trabajo ({formatCLP(config.valor_hora)}/hr)
               </label>
               <input
@@ -299,13 +460,30 @@ export function CotizadorView({
                 className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm font-semibold text-stone-900 tabular-nums focus:bg-white transition"
               />
             </div>
-            <div className="rounded-xl border border-amber-200/80 bg-amber-50/60 px-3.5 py-2 flex flex-col justify-center tabular-nums">
-              <span className="text-[11px] font-medium text-amber-900">
-                Materiales (desde Armador de Lámparas)
-              </span>
-              <span className="text-base font-bold text-stone-950">
-                {formatCLP(costoMateriales)}
-              </span>
+            <div className="sm:col-span-2 rounded-xl border border-amber-200/80 bg-amber-50/60 px-3.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 tabular-nums">
+              <div className="flex flex-col">
+                <span className="text-[11px] font-medium text-amber-900">
+                  Materiales (desde Armador de Lámparas)
+                </span>
+                {allowEditMateriales ? (
+                  <input
+                    type="number"
+                    min="0"
+                    value={costoMateriales}
+                    onChange={(e) => setCostoMateriales(Math.max(0, Number(e.target.value) || 0))}
+                    className="mt-1 w-40 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-sm font-bold text-stone-950"
+                  />
+                ) : (
+                  <span className="text-base font-bold text-stone-950">
+                    {formatCLP(costoMateriales)}
+                  </span>
+                )}
+              </div>
+              {allowEditMateriales && (
+                <span className="text-[11px] text-amber-800">
+                  Editable en modo edición / copia
+                </span>
+              )}
             </div>
           </div>
 
@@ -347,6 +525,7 @@ export function CotizadorView({
             <span>
               {LALU_CONTACT.banco} · {LALU_CONTACT.tipoCuenta} {LALU_CONTACT.numeroCuenta}
             </span>
+            <span>{LALU_CONTACT.email}</span>
           </div>
         </div>
 
@@ -388,7 +567,11 @@ export function CotizadorView({
               className="w-full py-2.5 text-sm"
             >
               <Save className="w-4 h-4" />
-              {saving ? "Guardando..." : "Guardar Cotización"}
+              {saving
+                ? "Guardando..."
+                : editingId
+                  ? "Guardar Cambios"
+                  : "Guardar Cotización"}
             </UiverseGoldButton>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -463,7 +646,10 @@ export function CotizadorView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
-                {filteredQuotes.map((q) => {
+                {filteredQuotes.map((q, idx) => {
+                  const displayNum =
+                    q.numero_cotizacion ?? filteredQuotes.length - idx;
+                  const quoteWithNum = { ...q, numero_cotizacion: displayNum };
                   const calc = calcCotizacion(
                     q.costo_materiales,
                     q.horas,
@@ -471,15 +657,27 @@ export function CotizadorView({
                     q.madera_rescatada,
                     config
                   );
+                  const clientMeta = [
+                    q.cliente_nombre ? `Cliente: ${q.cliente_nombre}` : "",
+                    q.cliente_ciudad || "",
+                    q.cliente_telefono || "",
+                    q.cliente_correo || "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+
                   return (
                     <tr key={q.id} className="hover:bg-[#FAF8F5]/80 transition-colors">
                       <td className="px-4 py-3">
-                        <div className="font-medium text-stone-900">{q.descripcion}</div>
-                        <div className="flex flex-wrap gap-1.5 mt-0.5">
-                          {q.cliente_nombre && (
-                            <span className="text-[11px] text-stone-500">
-                              Cliente: {q.cliente_nombre}
-                            </span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-stone-200/80 text-stone-700 tabular-nums">
+                            {formatQuoteNumber(displayNum)}
+                          </span>
+                          <span className="font-medium text-stone-900">{q.descripcion}</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 mt-1">
+                          {clientMeta && (
+                            <span className="text-[11px] text-stone-500">{clientMeta}</span>
                           )}
                           {q.pieza_unica && (
                             <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-medium">
@@ -507,7 +705,7 @@ export function CotizadorView({
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => openConfirmModal(q)}
+                            onClick={() => openConfirmModal(quoteWithNum)}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold transition active:scale-[0.98] cursor-pointer"
                             title="Confirmar pedido y agregar a Lista de Espera"
                           >
@@ -516,7 +714,23 @@ export function CotizadorView({
                           </button>
                           <button
                             type="button"
-                            onClick={() => void downloadQuotePDF(q, config)}
+                            onClick={() => loadQuoteToForm(quoteWithNum, displayNum, "edit")}
+                            className="p-1.5 rounded-lg text-stone-600 hover:bg-stone-100 transition cursor-pointer"
+                            title="Editar cotización"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => loadQuoteToForm(quoteWithNum, displayNum, "copy")}
+                            className="p-1.5 rounded-lg text-stone-600 hover:bg-stone-100 transition cursor-pointer"
+                            title="Copiar / duplicar como nueva cotización"
+                          >
+                            <Copy className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void downloadQuotePDF(quoteWithNum, config)}
                             className="p-1.5 rounded-lg text-stone-600 hover:bg-stone-100 transition cursor-pointer"
                             title="Descargar PDF con logo y datos bancarios"
                           >
@@ -524,7 +738,7 @@ export function CotizadorView({
                           </button>
                           <button
                             type="button"
-                            onClick={() => copyWhatsApp(q.id, q)}
+                            onClick={() => copyWhatsApp(q.id, quoteWithNum)}
                             className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 transition cursor-pointer"
                             title="Copiar resumen para WhatsApp"
                           >

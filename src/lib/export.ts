@@ -9,10 +9,17 @@ export const LALU_CONTACT = {
   banco: "Banco de Chile",
   tipoCuenta: "Cuenta Vista",
   numeroCuenta: "00-038-56263-27",
-  email: "lalulamparas@gmail.com",
+  email: "hola@lalulamparas.com",
   whatsappNumber: "56922278249",
   whatsappDisplay: "+56 9 2227 8249",
 } as const;
+
+export function formatQuoteNumber(num?: number | null): string {
+  if (typeof num === "number" && Number.isFinite(num) && num > 0) {
+    return `N° ${String(Math.floor(num)).padStart(4, "0")}`;
+  }
+  return "N° —";
+}
 
 export function getWhatsAppChatUrl(extraMessage?: string): string {
   const base = extraMessage ? `Hola Lalú, ${extraMessage}` : "Hola Lalú";
@@ -78,8 +85,10 @@ async function getLogoDataUrl(): Promise<string | null> {
 export function buildWhatsAppQuoteMessage(
   quote: Pick<
     Cotizacion,
+    | "numero_cotizacion"
     | "descripcion"
     | "cliente_nombre"
+    | "cliente_ciudad"
     | "costo_materiales"
     | "horas"
     | "pieza_unica"
@@ -96,9 +105,14 @@ export function buildWhatsAppQuoteMessage(
     config
   );
 
+  const numLabel =
+    typeof quote.numero_cotizacion === "number" && quote.numero_cotizacion > 0
+      ? ` ${formatQuoteNumber(quote.numero_cotizacion)}`
+      : "";
+
   const saludo = quote.cliente_nombre
-    ? `Hola ${quote.cliente_nombre}! Te comparto la cotización de *${LALU_CONTACT.brand}*:`
-    : `Hola! Te comparto la cotización de *${LALU_CONTACT.brand}*:`;
+    ? `Hola ${quote.cliente_nombre}! Te comparto la cotización${numLabel} de *${LALU_CONTACT.brand}*:`
+    : `Hola! Te comparto la cotización${numLabel} de *${LALU_CONTACT.brand}*:`;
 
   const tags: string[] = [];
   if (quote.pieza_unica) tags.push("Pieza única a pedido");
@@ -108,6 +122,7 @@ export function buildWhatsAppQuoteMessage(
     saludo,
     "",
     `💡 *Proyecto:* ${quote.descripcion}`,
+    ...(quote.cliente_ciudad ? [`📍 *Ciudad:* ${quote.cliente_ciudad}`] : []),
     ...(tags.length ? [`✨ *Características:* ${tags.join(" · ")}`] : []),
     ...(quote.notas ? [`📝 *Detalle:* ${quote.notas}`] : []),
     "",
@@ -130,8 +145,12 @@ export function buildWhatsAppQuoteMessage(
 export async function downloadQuotePDF(
   quote: Pick<
     Cotizacion,
+    | "numero_cotizacion"
     | "descripcion"
     | "cliente_nombre"
+    | "cliente_correo"
+    | "cliente_telefono"
+    | "cliente_ciudad"
     | "costo_materiales"
     | "horas"
     | "pieza_unica"
@@ -156,179 +175,307 @@ export async function downloadQuotePDF(
     day: "numeric",
   });
 
-  // Warm ivory editorial header so the black+gold Lalú logo shines
-  doc.setFillColor(250, 248, 245); // #FAF8F5
-  doc.rect(0, 0, 210, 44, "F");
+  const marginX = 20;
+  const contentW = 170;
+  const rightX = marginX + contentW;
+  const quoteNumLabel = formatQuoteNumber(quote.numero_cotizacion);
+  const abono50 = Math.round(res.precioSugerido / 2);
+  const saldo50 = res.precioSugerido - abono50;
 
-  // Thin gold bottom accent bar
-  doc.setFillColor(234, 179, 8); // amber/gold #EAB308
-  doc.rect(0, 44, 210, 1.5, "F");
+  const paintBackground = () => {
+    doc.setFillColor(253, 251, 247); // #FDFBF7 alabastro cálido
+    doc.rect(0, 0, 210, 297, "F");
+  };
 
-  if (logoDataUrl) {
-    doc.addImage(logoDataUrl, "PNG", 16, 7, 30, 30);
-  }
-
-  const titleX = logoDataUrl ? 52 : 18;
-  doc.setTextColor(20, 18, 16);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
-  doc.text("LALÚ LÁMPARAS", titleX, 20);
-
-  doc.setTextColor(120, 113, 108);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9.5);
-  doc.text("Iluminación Artesanal & Madera a Pedido", titleX, 27);
-  doc.text(`${LALU_CONTACT.email}  ·  ${LALU_CONTACT.whatsappDisplay}`, titleX, 33);
-
-  doc.setTextColor(20, 18, 16);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  doc.text("COTIZACIÓN", 192, 20, { align: "right" });
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9.5);
-  doc.setTextColor(120, 113, 108);
-  doc.text(fecha, 192, 27, { align: "right" });
-
-  // Client & Project info
-  let y = 60;
-
-  if (quote.cliente_nombre) {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
-    doc.setTextColor(120, 113, 108);
-    doc.text("CLIENTE", 18, y);
-    y += 6;
+  const paintFooter = () => {
+    doc.setDrawColor(229, 223, 213); // #E5DFD5 hairline
+    doc.setLineWidth(0.3);
+    doc.line(marginX, 271, rightX, 271);
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(13);
-    doc.setTextColor(20, 18, 16);
-    doc.text(quote.cliente_nombre, 18, y);
-    y += 12;
+    doc.setFontSize(8);
+    doc.setTextColor(120, 113, 108); // #78716C
+    doc.text(
+      "Cotización válida por 15 días  ·  Envíos a todo Chile",
+      marginX,
+      276
+    );
+    doc.text(`${LALU_CONTACT.email}  ·  lalulamparas.cl`, rightX, 276, {
+      align: "right",
+    });
+  };
+
+  const ensureSpace = (currentY: number, neededHeight: number): number => {
+    if (currentY + neededHeight > 264) {
+      paintFooter();
+      doc.addPage();
+      paintBackground();
+      return 24;
+    }
+    return currentY;
+  };
+
+  paintBackground();
+
+  // Encabezado editorial limpio (y = 14..38)
+  if (logoDataUrl) {
+    doc.addImage(logoDataUrl, "PNG", marginX, 14, 20, 20);
+  }
+  const brandX = logoDataUrl ? marginX + 25 : marginX;
+  doc.setTextColor(28, 25, 23); // #1C1917
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(13);
+  doc.text("LALÚ LÁMPARAS", brandX, 22.5);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(120, 113, 108); // #78716C
+  doc.text("Iluminación artesanal  ·  Punta Arenas", brandX, 28.5);
+
+  doc.setTextColor(28, 25, 23);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.text(`COTIZACIÓN ${quoteNumLabel}`, rightX, 21.5, { align: "right" });
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(120, 113, 108);
+  doc.text(fecha, rightX, 27, { align: "right" });
+  doc.text(LALU_CONTACT.email, rightX, 32, { align: "right" });
+
+  // Separador hairline inferior
+  doc.setDrawColor(229, 223, 213); // #E5DFD5
+  doc.setLineWidth(0.3);
+  doc.line(marginX, 39, rightX, 39);
+
+  // Saludo personal
+  let y = 55;
+  const cleanName = (quote.cliente_nombre || "").trim();
+  const greeting = cleanName ? `Hola, ${cleanName}.` : "Hola.";
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(15);
+  doc.setTextColor(28, 25, 23);
+  doc.text(greeting, marginX, y);
+  y += 7.5;
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9.5);
+  doc.setTextColor(107, 101, 94); // #6B655E
+  const introLines = doc.splitTextToSize(
+    "Gracias por escribirnos. Te comparto el detalle de tu pieza hecha a mano en lenga recuperada de la Patagonia.",
+    contentW
+  );
+  doc.text(introLines, marginX, y);
+  y += introLines.length * 5 + 8;
+
+  // Bloque discreto de datos del cliente (solo si existe al menos un campo)
+  const clientFields = [
+    { label: "CLIENTE", value: cleanName },
+    { label: "CIUDAD", value: (quote.cliente_ciudad || "").trim() },
+    { label: "CORREO", value: (quote.cliente_correo || "").trim() },
+    { label: "WHATSAPP", value: (quote.cliente_telefono || "").trim() },
+  ].filter((f) => f.value.length > 0);
+
+  if (clientFields.length > 0) {
+    const rows = Math.ceil(clientFields.length / 2);
+    const cardH = rows === 1 ? 20 : 33;
+    doc.setFillColor(246, 242, 235); // #F6F2EB
+    doc.setDrawColor(230, 224, 214); // #E6E0D6
+    doc.setLineWidth(0.3);
+    doc.roundedRect(marginX, y, contentW, cardH, 2, 2, "FD");
+
+    clientFields.forEach((field, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const fx = marginX + 7 + col * (contentW / 2 - 2);
+      const fy = y + 8 + row * 13;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7.5);
+      doc.setTextColor(120, 113, 108);
+      doc.text(field.label, fx, fy);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9.5);
+      doc.setTextColor(28, 25, 23);
+      const valText = doc.splitTextToSize(field.value, contentW / 2 - 12)[0] || field.value;
+      doc.text(valText, fx, fy + 5);
+    });
+
+    y += cardH + 12;
+  } else {
+    y += 4;
   }
 
+  // Sección Proyecto / Detalle
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
+  doc.setFontSize(7.5);
   doc.setTextColor(120, 113, 108);
-  doc.text("DESCRIPCIÓN DEL PROYECTO", 18, y);
+  doc.text("PROYECTO", marginX, y);
   y += 7;
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.setTextColor(20, 18, 16);
-  const descLines = doc.splitTextToSize(quote.descripcion || "Lámpara artesanal", 174);
-  doc.text(descLines, 18, y);
-  y += descLines.length * 7 + 4;
+  doc.setFontSize(13);
+  doc.setTextColor(28, 25, 23);
+  const descLines = doc.splitTextToSize(
+    quote.descripcion || "Lámpara artesanal",
+    contentW
+  );
+  doc.text(descLines, marginX, y);
+  y += descLines.length * 6.5 + 3;
 
   const extras: string[] = [];
-  if (quote.pieza_unica) extras.push("Pieza única / diseño a pedido");
-  if (quote.madera_rescatada) extras.push("Madera rescatada de la Patagonia");
+  if (quote.pieza_unica) extras.push("Pieza única a pedido");
+  if (quote.madera_rescatada) extras.push("Madera rescatada Patagonia");
 
   if (extras.length > 0) {
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    doc.setTextColor(180, 83, 9);
-    doc.text(`• ${extras.join("   • ")}`, 18, y);
-    y += 8;
+    doc.setFontSize(9);
+    doc.setTextColor(154, 107, 47); // #9A6B2F ocre suave
+    doc.text(extras.join("  ·  "), marginX, y);
+    y += 7;
   }
 
-  if (quote.notas) {
+  if (quote.notas && quote.notas.trim()) {
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    doc.setTextColor(87, 83, 78);
-    const notesLines = doc.splitTextToSize(`Detalle: ${quote.notas}`, 174);
-    doc.text(notesLines, 18, y);
-    y += notesLines.length * 5.5 + 8;
+    doc.setFontSize(9.5);
+    doc.setTextColor(107, 101, 94);
+    const notesLines = doc.splitTextToSize(quote.notas.trim(), contentW);
+    for (const line of notesLines) {
+      y = ensureSpace(y, 10);
+      doc.text(line, marginX, y);
+      y += 5;
+    }
+    y += 6;
   } else {
     y += 6;
   }
 
-  // Price summary box
-  doc.setDrawColor(231, 226, 216);
-  doc.setFillColor(250, 248, 245);
-  doc.roundedRect(18, y, 174, 52, 3, 3, "FD");
+  // Asegurar espacio para el resumen ledger + bloque bancario + botón WhatsApp (~116mm)
+  y = ensureSpace(y, 114);
+  if (y > 165) {
+    // Mantener el cierre editorial junto si el bloque de notas fue muy largo
+    paintFooter();
+    doc.addPage();
+    paintBackground();
+    y = 28;
+  }
 
-  let boxY = y + 14;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(11);
-  doc.setTextColor(68, 64, 60);
-  doc.text("Valor Neto", 26, boxY);
-  doc.text(formatCLP(res.precioSinIva), 184, boxY, { align: "right" });
-
-  boxY += 10;
-  doc.text(`IVA (${Math.round(config.iva * 100)}%)`, 26, boxY);
-  doc.text(formatCLP(res.precioConIva - res.precioSinIva), 184, boxY, { align: "right" });
-
-  boxY += 6;
-  doc.setDrawColor(231, 226, 216);
-  doc.line(26, boxY, 184, boxY);
-
-  boxY += 11;
+  // Resumen de inversión (estilo ledger minimalista con líneas finas)
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.setTextColor(20, 18, 16);
-  doc.text("TOTAL A PAGAR (IVA incluido)", 26, boxY);
-  doc.setTextColor(180, 83, 9);
-  doc.text(formatCLP(res.precioSugerido), 184, boxY, { align: "right" });
+  doc.setFontSize(7.5);
+  doc.setTextColor(120, 113, 108);
+  doc.text("RESUMEN DE INVERSIÓN", marginX, y);
+  y += 5;
 
-  // Bank details card
-  y += 64;
-  doc.setDrawColor(231, 226, 216);
-  doc.setFillColor(255, 255, 255);
-  doc.roundedRect(18, y, 174, 54, 3, 3, "FD");
+  doc.setDrawColor(229, 223, 213);
+  doc.setLineWidth(0.3);
+  doc.line(marginX, y, rightX, y);
+  y += 9;
 
-  let bankY = y + 11;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-  doc.setTextColor(180, 83, 9);
-  doc.text("DATOS BANCARIOS PARA TRANSFERENCIA", 26, bankY);
-
-  bankY += 8;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10.5);
-  doc.setTextColor(20, 18, 16);
-  doc.text(`${LALU_CONTACT.razonSocial}   ·   RUT ${LALU_CONTACT.rut}`, 26, bankY);
-
-  bankY += 7;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.setTextColor(68, 64, 60);
-  doc.text(`${LALU_CONTACT.banco}  —  ${LALU_CONTACT.tipoCuenta}`, 26, bankY);
+  doc.text("Valor neto", marginX, y);
+  doc.text(formatCLP(res.precioSinIva), rightX, y, { align: "right" });
+  y += 8.5;
 
-  bankY += 7;
-  doc.text(`Cuenta N°: ${LALU_CONTACT.numeroCuenta}`, 26, bankY);
+  doc.text(`IVA (${Math.round(config.iva * 100)}%)`, marginX, y);
+  doc.text(formatCLP(res.precioConIva - res.precioSinIva), rightX, y, {
+    align: "right",
+  });
+  y += 6;
 
-  bankY += 7;
-  doc.text(`Comprobante a: ${LALU_CONTACT.email}`, 26, bankY);
+  doc.setDrawColor(229, 223, 213);
+  doc.setLineWidth(0.3);
+  doc.line(marginX, y, rightX, y);
+  y += 10;
 
-  // WhatsApp direct button inside PDF
-  y += 64;
-  doc.setFillColor(22, 163, 74); // emerald-600
-  doc.roundedRect(18, y, 86, 11, 2.5, 2.5, "F");
-  doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-  doc.text(`Escribir por WhatsApp (${LALU_CONTACT.whatsappDisplay})`, 61, y + 7, {
-    align: "center",
-  });
-  doc.link(18, y, 86, 11, {
-    url: getWhatsAppChatUrl(`tengo una consulta sobre la cotización: ${quote.descripcion}`),
-  });
+  doc.setFontSize(13);
+  doc.setTextColor(28, 25, 23);
+  doc.text("Total (IVA incluido)", marginX, y);
+  doc.setTextColor(154, 107, 47); // #9A6B2F
+  doc.text(formatCLP(res.precioSugerido), rightX, y, { align: "right" });
+  y += 8;
 
-  // Footer
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(120, 113, 108);
   doc.text(
-    "Cotización válida por 15 días. Para iniciar fabricación se solicita 50% de abono.",
-    18,
-    280
+    `Abono inicial 50% para agendar taller: ${formatCLP(abono50)}   ·   Saldo 50% contra entrega: ${formatCLP(saldo50)}`,
+    marginX,
+    y
   );
-  doc.text(LALU_CONTACT.brand, 192, 280, { align: "right" });
+  y += 14;
 
-  const safeName = (quote.descripcion || "cotizacion")
+  // Datos bancarios (Ohlalu SpA)
+  doc.setFillColor(246, 242, 235); // #F6F2EB
+  doc.setDrawColor(230, 224, 214); // #E6E0D6
+  doc.setLineWidth(0.3);
+  doc.roundedRect(marginX, y, contentW, 38, 2, 2, "FD");
+
+  let bankY = y + 9;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(120, 113, 108);
+  doc.text("DATOS PARA TRANSFERENCIA", marginX + 8, bankY);
+
+  bankY += 7;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10);
+  doc.setTextColor(28, 25, 23);
+  doc.text(
+    `${LALU_CONTACT.razonSocial}  ·  RUT ${LALU_CONTACT.rut}`,
+    marginX + 8,
+    bankY
+  );
+
+  bankY += 6;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9.5);
+  doc.setTextColor(68, 64, 60);
+  doc.text(
+    `${LALU_CONTACT.banco} — ${LALU_CONTACT.tipoCuenta} N° ${LALU_CONTACT.numeroCuenta}`,
+    marginX + 8,
+    bankY
+  );
+
+  bankY += 6;
+  doc.setFontSize(9);
+  doc.setTextColor(120, 113, 108);
+  doc.text(`Enviar comprobante a: ${LALU_CONTACT.email}`, marginX + 8, bankY);
+
+  y += 48;
+
+  // Botón WhatsApp sobrio en carbón cálido
+  const btnW = 104;
+  const btnH = 11;
+  doc.setFillColor(28, 25, 23); // #1C1917
+  doc.roundedRect(marginX, y, btnW, btnH, 2, 2, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.text(
+    `¿Tienes dudas? Escribir por WhatsApp · ${LALU_CONTACT.whatsappDisplay}`,
+    marginX + btnW / 2,
+    y + 7,
+    { align: "center" }
+  );
+  doc.link(marginX, y, btnW, btnH, {
+    url: getWhatsAppChatUrl(
+      `tengo una consulta sobre la cotización ${quoteNumLabel}: ${quote.descripcion}`
+    ),
+  });
+
+  // Pie de página editorial
+  paintFooter();
+
+  const safeSlug = (quote.descripcion || "cotizacion")
     .toLowerCase()
     .replace(/[^a-z0-9]+/gi, "-")
+    .replace(/^-|-$/g, "")
     .slice(0, 40);
-  doc.save(`cotizacion-lalu-${safeName}.pdf`);
+  const numPrefix =
+    typeof quote.numero_cotizacion === "number" && quote.numero_cotizacion > 0
+      ? `${String(Math.floor(quote.numero_cotizacion)).padStart(4, "0")}-`
+      : "";
+  doc.save(`cotizacion-lalu-${numPrefix}${safeSlug || "proyecto"}.pdf`);
 }
 
 export function buildWhatsAppWoodClientMessage(cliente: ClienteMadera): string {

@@ -39,5 +39,7 @@ assert.ok(exportSrc.includes("00-038-56263-27"), "Falta cuenta Banco de Chile");
 assert.ok(exportSrc.includes("56922278249"), "Falta número WhatsApp Lalú");
 assert.ok(exportSrc.includes("hola@lalulamparas.com"), "Falta correo hola@lalulamparas.com");
 assert.ok(!exportSrc.includes("lalulamparas@gmail.com"), "No debe quedar lalulamparas@gmail.com en export.ts");
+assert.ok(!exportSrc.includes("doc.addPage"), "El PDF debe mantenerse en 1 sola página (sin doc.addPage)");
+assert.ok(exportSrc.includes("mailto:${LALU_CONTACT.email}"), "Falta enlace mailto: a hola@lalulamparas.com en el PDF");
 
 console.log("OK: calculations and bank/WhatsApp constants verified");

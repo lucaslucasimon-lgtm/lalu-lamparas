@@ -491,13 +491,13 @@ export function CotizadorView({
             <UiverseSwitch
               checked={piezaUnica}
               onChange={setPiezaUnica}
-              label="Pieza Única / A Pedido"
+              label="Pieza a pedido"
               badge={`+${Math.round(config.recargo_pieza_unica * 100)}%`}
             />
             <UiverseSwitch
               checked={maderaRescatada}
               onChange={setMaderaRescatada}
-              label="Madera Rescatada Patagonia"
+              label="Madera rescatada de casas derrumbadas"
               badge={`+${Math.round(config.recargo_madera_rescatada * 100)}%`}
             />
           </div>
@@ -681,7 +681,7 @@ export function CotizadorView({
                           )}
                           {q.pieza_unica && (
                             <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-medium">
-                              Pieza Única
+                              Pieza a pedido
                             </span>
                           )}
                           {q.madera_rescatada && (

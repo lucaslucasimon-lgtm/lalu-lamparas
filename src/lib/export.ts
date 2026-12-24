@@ -14,6 +14,18 @@ export const LALU_CONTACT = {
   whatsappDisplay: "+56 9 2227 8249",
 } as const;
 
+export const BANK_TRANSFER_TEXT = [
+  LALU_CONTACT.razonSocial,
+  LALU_CONTACT.rut,
+  LALU_CONTACT.banco,
+  LALU_CONTACT.tipoCuenta,
+  LALU_CONTACT.numeroCuenta,
+  LALU_CONTACT.email,
+].join("\n");
+
+export const LALU_BANK_COPY_URL =
+  "https://lalu-lamparas.vercel.app/datos-transferencia";
+
 export function formatQuoteNumber(num?: number | null): string {
   if (typeof num === "number" && Number.isFinite(num) && num > 0) {
     return `N° ${String(Math.floor(num)).padStart(4, "0")}`;
@@ -115,8 +127,8 @@ export function buildWhatsAppQuoteMessage(
     : `Hola! Te comparto la cotización${numLabel} de *${LALU_CONTACT.brand}*:`;
 
   const tags: string[] = [];
-  if (quote.pieza_unica) tags.push("Pieza única a pedido");
-  if (quote.madera_rescatada) tags.push("Madera rescatada Patagonia");
+  if (quote.pieza_unica) tags.push("Pieza a pedido");
+  if (quote.madera_rescatada) tags.push("Madera rescatada de casas derrumbadas");
 
   const lines = [
     saludo,
@@ -131,10 +143,12 @@ export function buildWhatsAppQuoteMessage(
     `✅ *Total Final (con IVA):* *${formatCLP(res.precioSugerido)}*`,
     "",
     "🏦 *Datos para transferencia (50% abono):*",
-    `${LALU_CONTACT.razonSocial} · RUT ${LALU_CONTACT.rut}`,
-    `${LALU_CONTACT.banco} · ${LALU_CONTACT.tipoCuenta}`,
-    `N° ${LALU_CONTACT.numeroCuenta}`,
-    `Correo: ${LALU_CONTACT.email}`,
+    LALU_CONTACT.razonSocial,
+    LALU_CONTACT.rut,
+    LALU_CONTACT.banco,
+    LALU_CONTACT.tipoCuenta,
+    LALU_CONTACT.numeroCuenta,
+    LALU_CONTACT.email,
     "",
     `_Cotización válida por 15 días. WhatsApp: ${LALU_CONTACT.whatsappDisplay}_`,
   ];
@@ -142,23 +156,26 @@ export function buildWhatsAppQuoteMessage(
   return lines.join("\n");
 }
 
-export async function downloadQuotePDF(
-  quote: Pick<
-    Cotizacion,
-    | "numero_cotizacion"
-    | "descripcion"
-    | "cliente_nombre"
-    | "cliente_correo"
-    | "cliente_telefono"
-    | "cliente_ciudad"
-    | "costo_materiales"
-    | "horas"
-    | "pieza_unica"
-    | "madera_rescatada"
-    | "notas"
-  >,
-  config: LaluConfig
-) {
+export type QuotePDFInput = Pick<
+  Cotizacion,
+  | "numero_cotizacion"
+  | "descripcion"
+  | "cliente_nombre"
+  | "cliente_correo"
+  | "cliente_telefono"
+  | "cliente_ciudad"
+  | "costo_materiales"
+  | "horas"
+  | "pieza_unica"
+  | "madera_rescatada"
+  | "notas"
+>;
+
+export function buildQuotePDFDoc(
+  quote: QuotePDFInput,
+  config: LaluConfig,
+  logoDataUrl: string | null
+): jsPDF {
   const res = calcCotizacion(
     quote.costo_materiales,
     quote.horas,
@@ -168,7 +185,6 @@ export async function downloadQuotePDF(
   );
 
   const doc = new jsPDF();
-  const logoDataUrl = await getLogoDataUrl();
   const fecha = new Date().toLocaleDateString("es-CL", {
     year: "numeric",
     month: "long",
@@ -198,7 +214,7 @@ export async function downloadQuotePDF(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(120, 113, 108); // #78716C
-  doc.text("Iluminación artesanal  ·  Punta Arenas", brandX, 26.5);
+  doc.text("Iluminación hecha a mano  ·  Punta Arenas", brandX, 26.5);
 
   doc.setTextColor(28, 25, 23);
   doc.setFont("helvetica", "bold");
@@ -294,8 +310,8 @@ export async function downloadQuotePDF(
   y += descLines.length * 5.5 + 2.5;
 
   const extras: string[] = [];
-  if (quote.pieza_unica) extras.push("Pieza única a pedido");
-  if (quote.madera_rescatada) extras.push("Madera rescatada Patagonia");
+  if (quote.pieza_unica) extras.push("Pieza a pedido");
+  if (quote.madera_rescatada) extras.push("Madera rescatada de casas derrumbadas");
 
   if (extras.length > 0) {
     doc.setFont("helvetica", "normal");
@@ -311,15 +327,15 @@ export async function downloadQuotePDF(
     doc.setTextColor(107, 101, 94);
     const rawNotes = doc.splitTextToSize(quote.notas.trim(), contentW);
     const notesLines =
-      rawNotes.length > 5
-        ? [...rawNotes.slice(0, 4), `${rawNotes[4].slice(0, -1).trimEnd()}…`]
+      rawNotes.length > 4
+        ? [...rawNotes.slice(0, 3), `${rawNotes[3].slice(0, -1).trimEnd()}…`]
         : rawNotes;
     doc.text(notesLines, marginX, y);
     y += notesLines.length * 4.5 + 4;
   }
 
   // Resumen de inversión — Ledger minimalista (~37 mm)
-  y = Math.min(y + 6, 152);
+  y = Math.min(y + 5, 142);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7);
   doc.setTextColor(120, 113, 108);
@@ -366,44 +382,89 @@ export async function downloadQuotePDF(
     y
   );
 
-  // Datos bancarios en 2 columnas (26 mm de alto)
-  const bankTop = Math.min(Math.max(y + 10, 198), 202);
-  const bankH = 26;
+  // Bloque editorial de 2 columnas: Plazo/Despacho y Madera Recuperada
+  const infoTop = y + 7;
+  doc.setDrawColor(229, 223, 213); // #E5DFD5 hairline
+  doc.setLineWidth(0.25);
+  doc.line(marginX, infoTop, rightX, infoTop);
+
+  const colW = 83;
+  const colRightX = marginX + colW + 8;
+  const infoLabelY = infoTop + 5.5;
+  const infoTextY = infoLabelY + 4.3;
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7);
+  doc.setTextColor(120, 113, 108);
+  doc.text("PLAZO Y DESPACHO", marginX, infoLabelY);
+  doc.text("MADERA RECUPERADA", colRightX, infoLabelY);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.3);
+  doc.setTextColor(107, 101, 94);
+  const leftLines = doc.splitTextToSize(
+    "Plazo de taller entre 10 y 30 días según diseño y disponibilidad. Envíos al resto de Chile vía Starken.",
+    colW
+  );
+  const rightLines = doc.splitTextToSize(
+    "Cada veta es única y puede presentar marcas de clavos y grietas propias de su pasado.",
+    colW
+  );
+  doc.text(leftLines, marginX, infoTextY, { lineHeightFactor: 1.33 });
+  doc.text(rightLines, colRightX, infoTextY, { lineHeightFactor: 1.33 });
+
+  const infoEnd = infoTextY + Math.max(leftLines.length, rightLines.length) * 3.9;
+
+  // Datos bancarios en formato vertical limpio (copiar-pegar para apps de banco en Chile)
+  const bankTop = Math.min(Math.max(infoEnd + 5, 195), 199);
+  const bankH = 35;
   doc.setFillColor(246, 242, 235); // #F6F2EB
   doc.setDrawColor(230, 224, 214); // #E6E0D6
   doc.setLineWidth(0.3);
   doc.roundedRect(marginX, bankTop, contentW, bankH, 2, 2, "FD");
 
-  // Columna izquierda
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7);
   doc.setTextColor(120, 113, 108);
-  doc.text("DATOS PARA TRANSFERENCIA", 25, bankTop + 7.5);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-  doc.setTextColor(28, 25, 23);
-  doc.text(`${LALU_CONTACT.razonSocial}  ·  RUT ${LALU_CONTACT.rut}`, 25, bankTop + 14);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.setTextColor(68, 64, 60);
-  doc.text(`${LALU_CONTACT.banco} — ${LALU_CONTACT.tipoCuenta}`, 25, bankTop + 20);
+  doc.text("DATOS PARA TRANSFERENCIA", 25, bankTop + 6);
 
-  // Columna derecha
+  const bankLines: Array<{ text: string; size: number; bold: boolean; color: [number, number, number] }> = [
+    { text: LALU_CONTACT.razonSocial, size: 9, bold: true, color: [28, 25, 23] },
+    { text: LALU_CONTACT.rut, size: 8.5, bold: false, color: [68, 64, 60] },
+    { text: LALU_CONTACT.banco, size: 8.5, bold: false, color: [68, 64, 60] },
+    { text: LALU_CONTACT.tipoCuenta, size: 8.5, bold: false, color: [68, 64, 60] },
+    { text: LALU_CONTACT.numeroCuenta, size: 8.5, bold: true, color: [28, 25, 23] },
+    { text: LALU_CONTACT.email, size: 8.5, bold: false, color: [68, 64, 60] },
+  ];
+
+  bankLines.forEach((line, idx) => {
+    doc.setFont("helvetica", line.bold ? "bold" : "normal");
+    doc.setFontSize(line.size);
+    doc.setTextColor(...line.color);
+    doc.text(line.text, 25, bankTop + 11.5 + idx * 4.1);
+  });
+
+  // Botón clicable "Copiar datos" -> abre página pública minimalista /datos-transferencia
+  const copyBtnX = 147;
+  const copyBtnY = bankTop + 12.5;
+  const copyBtnW = 38;
+  const copyBtnH = 9.5;
+  doc.setFillColor(234, 227, 214); // #EAE3D6 arena cálido
+  doc.setDrawColor(212, 201, 184); // #D4C9B8
+  doc.setLineWidth(0.35);
+  doc.roundedRect(copyBtnX, copyBtnY, copyBtnW, copyBtnH, 2, 2, "FD");
+  doc.setTextColor(28, 25, 23); // #1C1917
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(7);
-  doc.setTextColor(120, 113, 108);
-  doc.text("N° DE CUENTA", 114, bankTop + 7.5);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
-  doc.setTextColor(28, 25, 23);
-  doc.text(LALU_CONTACT.numeroCuenta, 114, bankTop + 14);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.setTextColor(120, 113, 108);
-  doc.text(`Comprobante: ${LALU_CONTACT.email}`, 114, bankTop + 20);
+  doc.setFontSize(8);
+  doc.text("Copiar datos", copyBtnX + copyBtnW / 2, copyBtnY + 6, {
+    align: "center",
+  });
+  doc.link(copyBtnX, copyBtnY, copyBtnW, copyBtnH, {
+    url: LALU_BANK_COPY_URL,
+  });
 
   // Cierre conversacional + 2 botones clicables
-  const closeY = bankTop + bankH + 10;
+  const closeY = bankTop + bankH + 7;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.setTextColor(87, 83, 78); // #57534E
@@ -413,12 +474,12 @@ export async function downloadQuotePDF(
   );
   doc.text(closeLines, marginX, closeY);
 
-  const btnY = closeY + closeLines.length * 4.5 + 3.5;
+  const btnY = closeY + closeLines.length * 4.3 + 2.8;
   const btnH = 10;
 
-  // Botón izquierdo: WhatsApp
+  // Botón izquierdo: WhatsApp (verde WhatsApp oscuro/premium)
   const waBtnW = 84;
-  doc.setFillColor(28, 25, 23); // #1C1917
+  doc.setFillColor(21, 122, 66); // #157A42
   doc.roundedRect(marginX, btnY, waBtnW, btnH, 2, 2, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
@@ -435,11 +496,11 @@ export async function downloadQuotePDF(
     ),
   });
 
-  // Botón derecho: Responder por correo
+  // Botón derecho: Responder por correo (arena cálido diferenciable)
   const mailBtnX = 106;
   const mailBtnW = 86;
-  doc.setFillColor(253, 251, 247); // #FDFBF7
-  doc.setDrawColor(214, 207, 196); // #D6CFC4
+  doc.setFillColor(234, 227, 214); // #EAE3D6
+  doc.setDrawColor(212, 201, 184); // #D4C9B8
   doc.setLineWidth(0.35);
   doc.roundedRect(mailBtnX, btnY, mailBtnW, btnH, 2, 2, "FD");
   doc.setTextColor(28, 25, 23);
@@ -472,6 +533,16 @@ export async function downloadQuotePDF(
     align: "right",
   });
 
+  return doc;
+}
+
+export async function downloadQuotePDF(
+  quote: QuotePDFInput,
+  config: LaluConfig
+) {
+  const logoDataUrl = await getLogoDataUrl();
+  const doc = buildQuotePDFDoc(quote, config, logoDataUrl);
+
   const safeSlug = (quote.descripcion || "cotizacion")
     .toLowerCase()
     .replace(/[^a-z0-9]+/gi, "-")
@@ -498,8 +569,11 @@ export function buildWhatsAppWoodClientMessage(cliente: ClienteMadera): string {
     `⏳ *Saldo pendiente:* ${formatCLP(saldo)}`,
     "",
     "🏦 *Datos bancarios:*",
-    `${LALU_CONTACT.razonSocial} · RUT ${LALU_CONTACT.rut}`,
-    `${LALU_CONTACT.banco} · ${LALU_CONTACT.tipoCuenta} N° ${LALU_CONTACT.numeroCuenta}`,
+    LALU_CONTACT.razonSocial,
+    LALU_CONTACT.rut,
+    LALU_CONTACT.banco,
+    LALU_CONTACT.tipoCuenta,
+    LALU_CONTACT.numeroCuenta,
     LALU_CONTACT.email,
     ...(cliente.notas ? ["", `📝 *Notas:* ${cliente.notas}`] : []),
   ].join("\n");
@@ -517,10 +591,12 @@ export function buildWhatsAppDepositReminder(cliente: ClienteMadera): string {
     `⏳ *Saldo restante contra entrega (50%):* ${formatCLP(cliente.precio_cotizado - abono50)}`,
     "",
     "🏦 *Datos para transferencia:*",
-    `${LALU_CONTACT.razonSocial} · RUT ${LALU_CONTACT.rut}`,
-    `${LALU_CONTACT.banco} · ${LALU_CONTACT.tipoCuenta}`,
-    `N° ${LALU_CONTACT.numeroCuenta}`,
-    `Comprobante a: ${LALU_CONTACT.email}`,
+    LALU_CONTACT.razonSocial,
+    LALU_CONTACT.rut,
+    LALU_CONTACT.banco,
+    LALU_CONTACT.tipoCuenta,
+    LALU_CONTACT.numeroCuenta,
+    LALU_CONTACT.email,
     "",
     "Apenas me envíes el comprobante queda agendada en taller 🙌",
   ].join("\n");
@@ -538,10 +614,12 @@ export function buildWhatsAppFinalBalanceReminder(cliente: ClienteMadera): strin
     `⏳ *Saldo pendiente:* *${formatCLP(saldo)}*`,
     "",
     "🏦 *Datos para transferencia:*",
-    `${LALU_CONTACT.razonSocial} · RUT ${LALU_CONTACT.rut}`,
-    `${LALU_CONTACT.banco} · ${LALU_CONTACT.tipoCuenta}`,
-    `N° ${LALU_CONTACT.numeroCuenta}`,
-    `Comprobante a: ${LALU_CONTACT.email}`,
+    LALU_CONTACT.razonSocial,
+    LALU_CONTACT.rut,
+    LALU_CONTACT.banco,
+    LALU_CONTACT.tipoCuenta,
+    LALU_CONTACT.numeroCuenta,
+    LALU_CONTACT.email,
     "",
     "¡Quedo atento para coordinar la entrega! 🙌",
   ].join("\n");

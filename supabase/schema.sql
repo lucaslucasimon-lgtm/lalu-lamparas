@@ -116,7 +116,7 @@ create policy "Authenticated full access cotizaciones" on public.cotizaciones
 create policy "Authenticated full access clientes_madera" on public.clientes_madera
   for all to authenticated using (true) with check (true);
 
-grant usage on schema public to authenticated;
+grant usage on schema public to authenticated, service_role;
 grant all on table
   public.lalu_config,
   public.componentes,
@@ -124,4 +124,4 @@ grant all on table
   public.lamparas,
   public.cotizaciones,
   public.clientes_madera
-to authenticated;
+to authenticated, service_role;

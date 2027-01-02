@@ -32,3 +32,14 @@ end $$;
 
 create index if not exists idx_cotizaciones_estado_revision
   on public.cotizaciones (estado_revision, created_at desc);
+
+-- Permisos explícitos para el rol server-side (webhook /api/cotizaciones/web)
+grant usage on schema public to service_role;
+grant all on table
+  public.lalu_config,
+  public.componentes,
+  public.madera_tablas,
+  public.lamparas,
+  public.cotizaciones,
+  public.clientes_madera
+to service_role;

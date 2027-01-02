@@ -1,16 +1,29 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Plus, Search, Trash2, ExternalLink, Edit2, Check, X } from "lucide-react";
+import {
+  Plus,
+  Search,
+  ExternalLink,
+  Edit2,
+  Check,
+  X,
+  AlertTriangle,
+  Minus,
+} from "lucide-react";
 import { useStore } from "@/lib/store";
 import { formatCLP } from "@/lib/calculations";
+import { isValidHttpUrl } from "@/lib/export";
 import type { Componente } from "@/lib/types";
+import { ConfirmDeleteButton } from "./ui/ConfirmDeleteButton";
 
 export function ComponentesView() {
   const { componentes, addComponente, updateComponente, deleteComponente } = useStore();
 
   const [search, setSearch] = useState("");
-  const [origenFilter, setOrigenFilter] = useState<"Todos" | "Local" | "Alibaba">("Todos");
+  const [origenFilter, setOrigenFilter] = useState<
+    "Todos" | "Local" | "Alibaba" | "Stock bajo"
+  >("Todos");
   const [showAdd, setShowAdd] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Partial<Componente>>({});
@@ -25,10 +38,19 @@ export function ComponentesView() {
     origen: "Local" as "Local" | "Alibaba",
   });
 
+  const lowStockCount = useMemo(
+    () => componentes.filter((c) => Number(c.stock) <= 2).length,
+    [componentes]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return componentes.filter((c) => {
-      if (origenFilter !== "Todos" && c.origen !== origenFilter) return false;
+      if (origenFilter === "Stock bajo") {
+        if (Number(c.stock) > 2) return false;
+      } else if (origenFilter !== "Todos" && c.origen !== origenFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         c.nombre.toLowerCase().includes(q) ||
@@ -74,9 +96,15 @@ export function ComponentesView() {
       precio_unitario: Number(editDraft.precio_unitario) || 0,
       unidad: editDraft.unidad,
       stock: Number(editDraft.stock) || 0,
+      link: (editDraft.link ?? "").trim(),
       origen: editDraft.origen,
     });
     setEditingId(null);
+  };
+
+  const adjustStock = async (c: Componente, delta: number) => {
+    const nextStock = Math.max(0, Math.round((Number(c.stock) + delta) * 100) / 100);
+    await updateComponente(c.id, { stock: nextStock });
   };
 
   return (
@@ -190,18 +218,22 @@ export function ComponentesView() {
             className="w-full rounded-xl border border-stone-200 bg-white pl-9 pr-3 py-2 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
           />
         </div>
-        <div className="flex rounded-xl border border-stone-200 bg-white p-1">
-          {(["Todos", "Local", "Alibaba"] as const).map((tab) => (
+        <div className="flex flex-wrap rounded-xl border border-stone-200 bg-white p-1 gap-0.5">
+          {(["Todos", "Local", "Alibaba", "Stock bajo"] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setOrigenFilter(tab)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
                 origenFilter === tab
-                  ? "bg-stone-900 text-white"
-                  : "text-stone-600 hover:bg-stone-100"
+                  ? tab === "Stock bajo"
+                    ? "bg-red-600 text-white"
+                    : "bg-stone-900 text-white"
+                  : tab === "Stock bajo" && lowStockCount > 0
+                    ? "text-red-700 hover:bg-red-50"
+                    : "text-stone-600 hover:bg-stone-100"
               }`}
             >
-              {tab}
+              {tab === "Stock bajo" ? `Stock bajo (${lowStockCount})` : tab}
             </button>
           ))}
         </div>
@@ -228,27 +260,49 @@ export function ComponentesView() {
                   <tr key={c.id} className="hover:bg-stone-50/70">
                     <td className="px-4 py-3 font-medium text-stone-900">
                       {isEditing ? (
-                        <input
-                          value={editDraft.nombre ?? ""}
-                          onChange={(e) =>
-                            setEditDraft({ ...editDraft, nombre: e.target.value })
-                          }
-                          className="w-full rounded border border-stone-300 px-2 py-1 text-sm"
-                        />
+                        <div className="space-y-1">
+                          <input
+                            value={editDraft.nombre ?? ""}
+                            onChange={(e) =>
+                              setEditDraft({ ...editDraft, nombre: e.target.value })
+                            }
+                            className="w-full rounded border border-stone-300 px-2 py-1 text-sm"
+                          />
+                          <input
+                            type="url"
+                            placeholder="https://... (link de compra)"
+                            value={editDraft.link ?? ""}
+                            onChange={(e) =>
+                              setEditDraft({ ...editDraft, link: e.target.value })
+                            }
+                            className="w-full rounded border border-stone-200 px-2 py-0.5 text-[11px] text-stone-600 font-normal"
+                          />
+                        </div>
                       ) : (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span>{c.nombre}</span>
-                          {c.link && (
+                          {isValidHttpUrl(c.link) && (
                             <a
                               href={c.link}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="text-amber-600 hover:text-amber-700"
                               title="Abrir link de compra"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                             </a>
                           )}
+                          {Number(c.stock) <= 0 ? (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-red-100 text-red-800 text-[10px] font-semibold">
+                              <AlertTriangle className="w-2.5 h-2.5" />
+                              Sin stock
+                            </span>
+                          ) : Number(c.stock) <= 2 ? (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-semibold">
+                              <AlertTriangle className="w-2.5 h-2.5" />
+                              Stock bajo{c.origen === "Alibaba" ? " · Alibaba" : ""}
+                            </span>
+                          ) : null}
                         </div>
                       )}
                     </td>
@@ -317,7 +371,35 @@ export function ComponentesView() {
                           className="w-16 text-right rounded border border-stone-300 px-2 py-1 text-sm"
                         />
                       ) : (
-                        c.stock
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => void adjustStock(c, -1)}
+                            className="p-0.5 rounded border border-stone-200 hover:bg-stone-100 text-stone-500 cursor-pointer"
+                            title="Restar 1"
+                          >
+                            <Minus className="w-3 h-3" />
+                          </button>
+                          <span
+                            className={`min-w-7 text-center font-semibold ${
+                              Number(c.stock) <= 0
+                                ? "text-red-700"
+                                : Number(c.stock) <= 2
+                                  ? "text-amber-700"
+                                  : "text-stone-800"
+                            }`}
+                          >
+                            {c.stock}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void adjustStock(c, 1)}
+                            className="p-0.5 rounded border border-stone-200 hover:bg-stone-100 text-stone-500 cursor-pointer"
+                            title="Sumar 1"
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+                        </div>
                       )}
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -347,13 +429,10 @@ export function ComponentesView() {
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>
-                          <button
-                            onClick={() => deleteComponente(c.id)}
-                            className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
-                            title="Eliminar"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <ConfirmDeleteButton
+                            onConfirm={() => deleteComponente(c.id)}
+                            title="Eliminar componente"
+                          />
                         </div>
                       )}
                     </td>

@@ -13,6 +13,7 @@ import { useStore } from "@/lib/store";
 import { formatCLP } from "@/lib/calculations";
 import type { Lampara, LamparaItem, PiezaMadera } from "@/lib/types";
 import { UiverseGoldButton } from "./ui/UiverseControls";
+import { ConfirmDeleteButton } from "./ui/ConfirmDeleteButton";
 
 interface LamparaBuilderViewProps {
   items: LamparaItem[];
@@ -431,13 +432,12 @@ export function LamparaBuilderView({
                       >
                         Cotizar
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteLampara(l.id)}
+                      <ConfirmDeleteButton
+                        onConfirm={() => deleteLampara(l.id)}
+                        title="Eliminar lámpara guardada"
                         className="p-1 text-red-500 hover:bg-red-50 rounded-lg cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                        iconClassName="w-3.5 h-3.5"
+                      />
                     </div>
                   </div>
                 </div>

@@ -56,14 +56,72 @@ export function calcPiezaMadera(
 }
 
 export interface CotizacionCalculo {
+  cantidad: number;
+  materialesUnitario: number;
   costoManoObra: number;
   costoTotalBase: number;
   factorMargen: number;
+  descuentoPct: number;
+  descuentoMonto: number;
+  costoEnvio: number;
   precioSinIva: number;
   gananciaNeta: number;
   precioConIva: number;
   precioSugerido: number;
+  netoCuadrado: number;
+  ivaCuadrado: number;
   precioUsd: number;
+}
+
+export interface CotizacionOptions {
+  cantidad?: number;
+  descuentoPct?: number;
+  extraMateriales?: number;
+  costoEnvio?: number;
+}
+
+export function getExtrasCostFromCatalog(
+  componentes: Array<{ nombre: string; precio_unitario: number }>,
+  extraWifi?: boolean,
+  extraCct?: boolean
+): { wifiCost: number; cctCost: number; totalExtras: number } {
+  const norm = (s: string) =>
+    (s || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+
+  let wifiUnit: number | null = null;
+  let cctCtrlUnit: number | null = null;
+  let cctRemoteUnit: number | null = null;
+
+  for (const c of componentes) {
+    const n = norm(c.nombre);
+    const p = Number(c.precio_unitario) || 0;
+    if (p <= 0) continue;
+    if (
+      wifiUnit === null &&
+      (n.includes("tuya") || (n.includes("wifi") && n.includes("controlador")))
+    ) {
+      wifiUnit = p;
+    } else if (cctCtrlUnit === null && n.includes("controlador cct")) {
+      cctCtrlUnit = p;
+    } else if (
+      cctRemoteUnit === null &&
+      n.includes("control remoto") &&
+      n.includes("cct")
+    ) {
+      cctRemoteUnit = p;
+    }
+  }
+
+  const wifiCost = extraWifi ? (wifiUnit ?? 9500) : 0;
+  const cctCost = extraCct ? (cctCtrlUnit ?? 11000) + (cctRemoteUnit ?? 14500) : 0;
+  return {
+    wifiCost,
+    cctCost,
+    totalExtras: wifiCost + cctCost,
+  };
 }
 
 export function calcCotizacion(
@@ -71,32 +129,50 @@ export function calcCotizacion(
   horas: number,
   piezaUnica: boolean,
   maderaRescatada: boolean,
-  config: LaluConfig
+  config: LaluConfig,
+  options?: CotizacionOptions
 ): CotizacionCalculo {
+  const qty = Math.max(1, Math.round(Number(options?.cantidad) || 1));
   const mat = Math.max(0, costoMateriales || 0);
+  const extraMat = Math.max(0, options?.extraMateriales || 0);
+  const materialesUnitario = mat + extraMat;
   const hrs = Math.max(0, horas || 0);
-  const costoManoObra = hrs * config.valor_hora;
-  const costoTotalBase = mat + costoManoObra;
+  const costoManoObra = hrs * config.valor_hora * qty;
+  const costoTotalBase = materialesUnitario * qty + costoManoObra;
   const factorMargen =
     1 +
     config.margen_base +
     (piezaUnica ? config.recargo_pieza_unica : 0) +
     (maderaRescatada ? config.recargo_madera_rescatada : 0);
 
-  const precioSinIva = costoTotalBase * factorMargen;
+  const descuentoPct = Math.max(0, Math.min(50, Number(options?.descuentoPct) || 0));
+  const precioSinIvaBruto = costoTotalBase * factorMargen;
+  const descuentoMonto = (precioSinIvaBruto * descuentoPct) / 100;
+  const precioSinIva = Math.max(0, precioSinIvaBruto - descuentoMonto);
   const gananciaNeta = precioSinIva - costoTotalBase;
-  const precioConIva = precioSinIva * (1 + config.iva);
+  const costoEnvio = Math.max(0, Number(options?.costoEnvio) || 0);
+  const precioConIva = precioSinIva * (1 + config.iva) + costoEnvio;
   const precioSugerido = Math.round(precioConIva / 1000) * 1000;
+  const netoCuadrado =
+    config.iva >= 0 ? Math.round(precioSugerido / (1 + config.iva)) : precioSugerido;
+  const ivaCuadrado = precioSugerido - netoCuadrado;
   const precioUsd = config.tasa_usd > 0 ? precioSugerido / config.tasa_usd : 0;
 
   return {
+    cantidad: qty,
+    materialesUnitario,
     costoManoObra,
     costoTotalBase,
     factorMargen,
+    descuentoPct,
+    descuentoMonto,
+    costoEnvio,
     precioSinIva,
     gananciaNeta,
     precioConIva,
     precioSugerido,
+    netoCuadrado,
+    ivaCuadrado,
     precioUsd,
   };
 }

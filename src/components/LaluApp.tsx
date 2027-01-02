@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Calculator,
   LampCeiling,
@@ -39,6 +39,7 @@ const TABS: Array<{
 
 function AppShell() {
   const {
+    loading,
     isCloud,
     syncing,
     refreshCloud,
@@ -54,6 +55,7 @@ function AppShell() {
 
   const [activeTab, setActiveTab] = useState<TabKey>("madera");
   const [showConfig, setShowConfig] = useState(false);
+  const autoSwitchedRef = useRef(false);
 
   // Estado compartido del Armador para no duplicar piezas ni perder el borrador al cambiar de pestaña
   const [draftItems, setDraftItems] = useState<LamparaItem[]>([]);
@@ -74,10 +76,22 @@ function AppShell() {
     (c) => c.estado_revision === "por_revisar"
   ).length;
 
+  const lowStockCount = componentes.filter((c) => Number(c.stock) <= 2).length;
+
+  // Abrir directo en Cotizador la primera vez si hay cotizaciones web pendientes de revisar
+  useEffect(() => {
+    if (loading || autoSwitchedRef.current) return;
+    autoSwitchedRef.current = true;
+    if (pendingWebCount > 0) {
+      const id = window.setTimeout(() => setActiveTab("cotizador"), 0);
+      return () => window.clearTimeout(id);
+    }
+  }, [loading, pendingWebCount]);
+
   const tabCounts: Partial<Record<TabKey, number>> = {
     lamparas: lamparas.length,
     cotizador: pendingWebCount > 0 ? pendingWebCount : cotizaciones.length,
-    componentes: componentes.length,
+    componentes: lowStockCount > 0 ? lowStockCount : componentes.length,
     clientes: pendingPaymentsCount > 0 ? pendingPaymentsCount : clientesMadera.length,
   };
 
@@ -188,14 +202,23 @@ function AppShell() {
                     className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
                       tab.key === "cotizador" && pendingWebCount > 0
                         ? "bg-amber-500 text-stone-950 font-bold"
-                        : active
-                          ? "bg-amber-400/20 text-amber-200"
-                          : "bg-stone-200/70 text-stone-600"
+                        : tab.key === "componentes" && lowStockCount > 0
+                          ? "bg-red-100 text-red-800 font-semibold"
+                          : active
+                            ? "bg-amber-400/20 text-amber-200"
+                            : "bg-stone-200/70 text-stone-600"
                     }`}
+                    title={
+                      tab.key === "componentes" && lowStockCount > 0
+                        ? `${lowStockCount} componente(s) con stock bajo (≤ 2)`
+                        : undefined
+                    }
                   >
                     {tab.key === "cotizador" && pendingWebCount > 0
                       ? `${count} web`
-                      : count}
+                      : tab.key === "componentes" && lowStockCount > 0
+                        ? `${count} bajo`
+                        : count}
                   </span>
                 )}
               </button>
@@ -257,6 +280,11 @@ function AppShell() {
 
         {activeTab === "cotizador" && (
           <CotizadorView
+            key={
+              incomingQuote
+                ? `${incomingQuote.lampara_id ?? "tmp"}-${incomingQuote.descripcion}-${incomingQuote.costo_materiales}`
+                : "cotizador-base"
+            }
             incomingQuote={incomingQuote}
             onClearIncomingQuote={() => setIncomingQuote(null)}
             onOrderConfirmed={() => setActiveTab("clientes")}

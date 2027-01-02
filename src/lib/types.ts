@@ -6,6 +6,12 @@ export type CotizacionOrigen =
 
 export type EstadoRevisionCotizacion = "por_revisar" | "lista";
 
+export type EstadoComercialCotizacion =
+  | "pendiente"
+  | "enviada"
+  | "aprobada"
+  | "descartada";
+
 export type WebRecipeComponentModo =
   | "fijo"
   | "por_metro_viga"
@@ -162,6 +168,13 @@ export interface Cotizacion {
   notas: string;
   origen?: CotizacionOrigen;
   estado_revision?: EstadoRevisionCotizacion;
+  estado_comercial?: EstadoComercialCotizacion;
+  enviada_en?: string | null;
+  cantidad?: number;
+  descuento_pct?: number;
+  extra_wifi?: boolean;
+  extra_cct?: boolean;
+  costo_envio_embalaje?: number;
   desglose_calculo?: DesgloseCalculoWeb | null;
   created_at?: string;
 }
@@ -176,6 +189,8 @@ export interface ClienteMadera {
   id: string;
   nombre: string;
   telefono: string;
+  correo?: string;
+  ciudad?: string;
   instagram: string;
   tipo_madera: string;
   medidas: string;
@@ -183,6 +198,10 @@ export interface ClienteMadera {
   precio_cotizado: number;
   abono: number;
   estado: EstadoPedidoMadera;
+  cotizacion_id?: string | null;
+  fecha_entrega_estimada?: string | null;
+  starken_codigo?: string;
+  stock_descontado?: boolean;
   notas: string;
   created_at?: string;
 }

@@ -24,6 +24,8 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   DEFAULT_WEB_RECIPE,
   buildWordPressIntegrationSnippet,
+  buildWordPressPhpProxySnippet,
+  buildWordPressProxyJsSnippet,
   estimateWebQuote,
   normalizeWebRecipe,
 } from "@/lib/web-quote-estimator";
@@ -52,29 +54,32 @@ alter table public.cotizaciones
   add column if not exists origen text not null default 'manual',
   add column if not exists estado_revision text not null default 'lista',
   add column if not exists cliente_perfil text not null default '',
-  add column if not exists desglose_calculo jsonb;
+  add column if not exists desglose_calculo jsonb,
+  add column if not exists estado_comercial text not null default 'pendiente',
+  add column if not exists enviada_en timestamptz,
+  add column if not exists cantidad integer not null default 1,
+  add column if not exists descuento_pct numeric not null default 0,
+  add column if not exists extra_wifi boolean not null default false,
+  add column if not exists extra_cct boolean not null default false,
+  add column if not exists costo_envio_embalaje numeric not null default 0;
 
-do $$
-begin
-  if not exists (
-    select 1 from pg_constraint where conname = 'cotizaciones_origen_check'
-  ) then
-    alter table public.cotizaciones
-      add constraint cotizaciones_origen_check
-      check (origen in ('manual', 'web_whatsapp', 'web_correo', 'web_prueba'));
-  end if;
+alter table public.clientes_madera
+  add column if not exists correo text not null default '',
+  add column if not exists ciudad text not null default '',
+  add column if not exists cotizacion_id uuid references public.cotizaciones(id) on delete set null,
+  add column if not exists fecha_entrega_estimada date,
+  add column if not exists starken_codigo text not null default '',
+  add column if not exists stock_descontado boolean not null default false;
 
-  if not exists (
-    select 1 from pg_constraint where conname = 'cotizaciones_estado_revision_check'
-  ) then
-    alter table public.cotizaciones
-      add constraint cotizaciones_estado_revision_check
-      check (estado_revision in ('por_revisar', 'lista'));
-  end if;
-end $$;
-
-create index if not exists idx_cotizaciones_estado_revision
-  on public.cotizaciones (estado_revision, created_at desc);`;
+grant usage on schema public to authenticated, service_role;
+grant all on table
+  public.lalu_config,
+  public.componentes,
+  public.madera_tablas,
+  public.lamparas,
+  public.cotizaciones,
+  public.clientes_madera
+to authenticated, service_role;`;
 
 const MODE_LABELS: Record<WebRecipeComponentModo, string> = {
   fijo: "Fijo (por lámpara)",
@@ -131,7 +136,9 @@ export function ConfigModal({ onClose }: { onClose: () => void }) {
     hasWebhookToken: false,
   });
   const [tokenInput, setTokenInput] = useState("");
+  const [snippetMode, setSnippetMode] = useState<"js" | "php_proxy">("js");
   const [copiedSnippet, setCopiedSnippet] = useState(false);
+  const [copiedPhpSnippet, setCopiedPhpSnippet] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
   const [copiedEndpoint, setCopiedEndpoint] = useState(false);
   const [testingQuote, setTestingQuote] = useState(false);
@@ -155,6 +162,17 @@ export function ConfigModal({ onClose }: { onClose: () => void }) {
       ),
     [endpointUrl, tokenInput]
   );
+
+  const wpPhpProxySnippet = useMemo(
+    () =>
+      buildWordPressPhpProxySnippet(
+        endpointUrl,
+        tokenInput.trim() || "TU_TOKEN_SECRETO"
+      ),
+    [endpointUrl, tokenInput]
+  );
+
+  const wpProxyJsSnippet = useMemo(() => buildWordPressProxyJsSnippet(), []);
 
   useEffect(() => {
     if (tab !== "wordpress") return;
@@ -1009,25 +1027,35 @@ export function ConfigModal({ onClose }: { onClose: () => void }) {
                 </div>
 
                 {/* Snippet WordPress */}
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <label className="text-xs font-bold text-stone-900">
-                      Snippet para WordPress (WPCode / Footer / home-v2.js)
+                      Integración en WordPress (WPCode)
                     </label>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const ok = await copyTextSafely(wpSnippet);
-                        if (ok) {
-                          setCopiedSnippet(true);
-                          setTimeout(() => setCopiedSnippet(false), 2000);
-                        }
-                      }}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium cursor-pointer self-start sm:self-auto"
-                    >
-                      {copiedSnippet ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                      {copiedSnippet ? "Código copiado" : "Copiar snippet"}
-                    </button>
+                    <div className="inline-flex rounded-full bg-stone-200/80 p-0.5 text-[11px] font-medium">
+                      <button
+                        type="button"
+                        onClick={() => setSnippetMode("js")}
+                        className={`px-2.5 py-1 rounded-full cursor-pointer transition ${
+                          snippetMode === "js"
+                            ? "bg-white text-stone-900 shadow-xs"
+                            : "text-stone-600"
+                        }`}
+                      >
+                        JS directo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSnippetMode("php_proxy")}
+                        className={`px-2.5 py-1 rounded-full cursor-pointer transition ${
+                          snippetMode === "php_proxy"
+                            ? "bg-emerald-600 text-white shadow-xs"
+                            : "text-stone-600"
+                        }`}
+                      >
+                        Proxy PHP seguro
+                      </button>
+                    </div>
                   </div>
 
                   <input
@@ -1038,21 +1066,86 @@ export function ConfigModal({ onClose }: { onClose: () => void }) {
                     className="w-full rounded-lg border border-stone-300 px-3 py-1.5 text-xs text-stone-900"
                   />
 
-                  <pre className="max-h-52 overflow-auto rounded-xl bg-stone-950 text-stone-100 p-3.5 text-[11px] leading-relaxed font-mono">
-                    {wpSnippet}
-                  </pre>
-
-                  <ol className="text-[11px] text-stone-600 list-decimal list-inside space-y-1">
-                    <li>
-                      En WordPress → <strong>WPCode → Header &amp; Footer</strong> (o al final del footer del tema), pega el snippet de arriba.
-                    </li>
-                    <li>
-                      El script no bloquea el formulario: <strong>WhatsApp y correo siguen abriendo exactamente igual</strong>.
-                    </li>
-                    <li>
-                      Cada solicitud entra automáticamente en <strong>3. Cotizador</strong> con insignia <strong>Web · Por revisar</strong>.
-                    </li>
-                  </ol>
+                  {snippetMode === "js" ? (
+                    <>
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = await copyTextSafely(wpSnippet);
+                            if (ok) {
+                              setCopiedSnippet(true);
+                              setTimeout(() => setCopiedSnippet(false), 2000);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-medium cursor-pointer"
+                        >
+                          {copiedSnippet ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedSnippet ? "Código copiado" : "Copiar snippet JS"}
+                        </button>
+                      </div>
+                      <pre className="max-h-52 overflow-auto rounded-xl bg-stone-950 text-stone-100 p-3.5 text-[11px] leading-relaxed font-mono">
+                        {wpSnippet}
+                      </pre>
+                      <p className="text-[11px] text-stone-600">
+                        Incluye <code>data-no-optimize=&quot;1&quot;</code> para que LiteSpeed Cache no retrase el script. Si quieres ocultar el token por completo del HTML público, usa la pestaña <strong>Proxy PHP seguro</strong>.
+                      </p>
+                    </>
+                  ) : (
+                    <div className="space-y-3">
+                      <p className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5">
+                        <strong>Recomendado para máxima seguridad:</strong> el token queda 100% oculto en el servidor WordPress y nunca aparece en el HTML público del navegador.
+                      </p>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-stone-800">
+                            1. Snippet PHP (WPCode → Code Snippets → PHP)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const ok = await copyTextSafely(wpPhpProxySnippet);
+                              if (ok) {
+                                setCopiedPhpSnippet(true);
+                                setTimeout(() => setCopiedPhpSnippet(false), 2000);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-[11px] font-medium cursor-pointer"
+                          >
+                            {copiedPhpSnippet ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                            {copiedPhpSnippet ? "PHP copiado" : "Copiar PHP"}
+                          </button>
+                        </div>
+                        <pre className="max-h-44 overflow-auto rounded-xl bg-stone-950 text-stone-100 p-3 text-[10px] leading-relaxed font-mono">
+                          {wpPhpProxySnippet}
+                        </pre>
+                      </div>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-stone-800">
+                            2. Snippet Footer JS (sin token)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const ok = await copyTextSafely(wpProxyJsSnippet);
+                              if (ok) {
+                                setCopiedSnippet(true);
+                                setTimeout(() => setCopiedSnippet(false), 2000);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-white text-[11px] font-medium cursor-pointer"
+                          >
+                            {copiedSnippet ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                            {copiedSnippet ? "JS copiado" : "Copiar JS"}
+                          </button>
+                        </div>
+                        <pre className="max-h-40 overflow-auto rounded-xl bg-stone-900 text-stone-100 p-3 text-[10px] leading-relaxed font-mono">
+                          {wpProxyJsSnippet}
+                        </pre>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Migración SQL */}

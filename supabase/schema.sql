@@ -75,6 +75,13 @@ create table if not exists public.cotizaciones (
   notas text not null default '',
   origen text not null default 'manual',
   estado_revision text not null default 'lista',
+  estado_comercial text not null default 'pendiente',
+  enviada_en timestamptz,
+  cantidad integer not null default 1,
+  descuento_pct numeric not null default 0,
+  extra_wifi boolean not null default false,
+  extra_cct boolean not null default false,
+  costo_envio_embalaje numeric not null default 0,
   desglose_calculo jsonb,
   created_at timestamptz not null default now()
 );
@@ -84,6 +91,8 @@ create table if not exists public.clientes_madera (
   id uuid primary key default gen_random_uuid(),
   nombre text not null,
   telefono text not null default '',
+  correo text not null default '',
+  ciudad text not null default '',
   instagram text not null default '',
   tipo_madera text not null default '',
   medidas text not null default '',
@@ -91,6 +100,10 @@ create table if not exists public.clientes_madera (
   precio_cotizado numeric not null default 0,
   abono numeric not null default 0,
   estado text not null default 'Por cotizar' check (estado in ('Por cotizar', 'Aprobado', 'En fabricación', 'Entregado')),
+  cotizacion_id uuid references public.cotizaciones(id) on delete set null,
+  fecha_entrega_estimada date,
+  starken_codigo text not null default '',
+  stock_descontado boolean not null default false,
   notas text not null default '',
   created_at timestamptz not null default now()
 );

@@ -573,7 +573,7 @@ export function buildWordPressIntegrationSnippet(
   const safeEndpoint = (endpointUrl || "https://lalu-lamparas.vercel.app/api/cotizaciones/web").replace(/"/g, "");
   const safeToken = (tokenPlaceholder || "TU_TOKEN_SECRETO").replace(/"/g, "");
 
-  return `<script>
+  return `<script data-no-optimize="1" data-cfasync="false">
 (function () {
   var ENDPOINT = "${safeEndpoint}";
   var TOKEN = "${safeToken}";
@@ -661,6 +661,117 @@ export function buildWordPressIntegrationSnippet(
         sendQuote(form, "correo");
       });
     }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", attach);
+  } else {
+    attach();
+  }
+})();
+</script>`;
+}
+
+export function buildWordPressPhpProxySnippet(
+  endpointUrl: string,
+  tokenPlaceholder = "TU_TOKEN_SECRETO"
+): string {
+  const safeEndpoint = (endpointUrl || "https://lalu-lamparas.vercel.app/api/cotizaciones/web").replace(/'/g, "");
+  const safeToken = (tokenPlaceholder || "TU_TOKEN_SECRETO").replace(/'/g, "");
+
+  return `<?php
+/**
+ * Proxy seguro Lalú Lámparas (WPCode → PHP Snippet, ejecutar en todo el sitio)
+ * Mantiene LALU_WEB_WEBHOOK_TOKEN oculto en el servidor WordPress.
+ */
+add_action('rest_api_init', function () {
+  register_rest_route('lalu/v1', '/quote', [
+    'methods'             => 'POST',
+    'permission_callback' => '__return_true',
+    'callback'            => function (WP_REST_Request $req) {
+      $body = $req->get_json_params();
+      if (!is_array($body)) {
+        return new WP_REST_Response(['ok' => false, 'error' => 'JSON inválido'], 400);
+      }
+      if (!empty($body['sitio_web'])) {
+        return new WP_REST_Response(['ok' => true, 'ignored' => true], 200);
+      }
+      $res = wp_remote_post('${safeEndpoint}', [
+        'timeout' => 10,
+        'headers' => [
+          'Content-Type' => 'application/json',
+          'x-lalu-token' => '${safeToken}',
+        ],
+        'body' => wp_json_encode($body),
+      ]);
+      if (is_wp_error($res)) {
+        return new WP_REST_Response(['ok' => false], 502);
+      }
+      return new WP_REST_Response(
+        json_decode(wp_remote_retrieve_body($res), true) ?: ['ok' => true],
+        wp_remote_retrieve_response_code($res) ?: 200
+      );
+    },
+  ]);
+});`;
+}
+
+export function buildWordPressProxyJsSnippet(): string {
+  return `<script data-no-optimize="1" data-cfasync="false">
+(function () {
+  var ENDPOINT = "/wp-json/lalu/v1/quote";
+  var lastCalcMetrics = null;
+  var lastSentKey = "";
+  var lastSentAt = 0;
+
+  function saveCalcMetrics(ev) {
+    if (ev && ev.detail && typeof ev.detail === "object") lastCalcMetrics = ev.detail;
+  }
+  window.addEventListener("lengaCalculatorSubmit", saveCalcMetrics);
+  document.addEventListener("lengaCalculatorSubmit", saveCalcMetrics);
+
+  function readForm(form) {
+    var val = function (name) {
+      var el = form.querySelector('[name="' + name + '"]');
+      return el ? String(el.value || "").trim() : "";
+    };
+    return {
+      nombre: val("nombre"),
+      perfil: val("perfil"),
+      correo: val("correo"),
+      ciudad: val("ciudad"),
+      tipo: val("tipo"),
+      detalle: val("detalle"),
+      sitio_web: val("sitio_web"),
+    };
+  }
+
+  function sendQuote(form, canal) {
+    if (!form) return;
+    var data = readForm(form);
+    if (data.sitio_web || data.nombre.length < 2 || data.detalle.length < 4) return;
+    var key = data.correo + "|" + data.detalle.slice(0, 80);
+    var now = Date.now();
+    if (key === lastSentKey && now - lastSentAt < 10000) return;
+    lastSentKey = key;
+    lastSentAt = now;
+    try {
+      fetch(ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({}, data, { canal: canal, medidas: lastCalcMetrics })),
+        keepalive: true,
+      }).catch(function () {});
+    } catch (_err) {}
+  }
+
+  function attach() {
+    var form = document.querySelector("form[data-v2-bespoke-form]");
+    if (!form || form.dataset.laluSyncAttached === "1") return;
+    form.dataset.laluSyncAttached = "1";
+    form.addEventListener("submit", function () { sendQuote(form, "whatsapp"); });
+    var emailBtn = form.querySelector("[data-v2-email-fallback]");
+    if (emailBtn) emailBtn.addEventListener("click", function () { sendQuote(form, "correo"); });
   }
 
   if (document.readyState === "loading") {

@@ -1,6 +1,10 @@
 import { jsPDF } from "jspdf";
-import { calcCotizacion, formatCLP } from "./calculations";
-import type { ClienteMadera, Cotizacion, LaluConfig } from "./types";
+import {
+  calcCotizacion,
+  formatCLP,
+  getExtrasCostFromCatalog,
+} from "./calculations";
+import type { ClienteMadera, Componente, Cotizacion, LaluConfig } from "./types";
 
 export const LALU_CONTACT = {
   brand: "Lalú Lámparas",
@@ -94,6 +98,52 @@ async function getLogoDataUrl(): Promise<string | null> {
   }
 }
 
+export function isValidHttpUrl(url?: string | null): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url.trim());
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function getQuoteCalc(
+  quote: Pick<
+    Cotizacion,
+    | "costo_materiales"
+    | "horas"
+    | "pieza_unica"
+    | "madera_rescatada"
+    | "cantidad"
+    | "descuento_pct"
+    | "extra_wifi"
+    | "extra_cct"
+    | "costo_envio_embalaje"
+  >,
+  config: LaluConfig,
+  componentes: Componente[] = []
+) {
+  const extras = getExtrasCostFromCatalog(
+    componentes,
+    quote.extra_wifi,
+    quote.extra_cct
+  );
+  return calcCotizacion(
+    quote.costo_materiales,
+    quote.horas,
+    quote.pieza_unica,
+    quote.madera_rescatada,
+    config,
+    {
+      cantidad: quote.cantidad ?? 1,
+      descuentoPct: quote.descuento_pct ?? 0,
+      extraMateriales: extras.totalExtras,
+      costoEnvio: quote.costo_envio_embalaje ?? 0,
+    }
+  );
+}
+
 export function buildWhatsAppQuoteMessage(
   quote: Pick<
     Cotizacion,
@@ -105,17 +155,17 @@ export function buildWhatsAppQuoteMessage(
     | "horas"
     | "pieza_unica"
     | "madera_rescatada"
+    | "cantidad"
+    | "descuento_pct"
+    | "extra_wifi"
+    | "extra_cct"
+    | "costo_envio_embalaje"
     | "notas"
   >,
-  config: LaluConfig
+  config: LaluConfig,
+  componentes: Componente[] = []
 ): string {
-  const res = calcCotizacion(
-    quote.costo_materiales,
-    quote.horas,
-    quote.pieza_unica,
-    quote.madera_rescatada,
-    config
-  );
+  const res = getQuoteCalc(quote, config, componentes);
 
   const numLabel =
     typeof quote.numero_cotizacion === "number" && quote.numero_cotizacion > 0
@@ -129,17 +179,27 @@ export function buildWhatsAppQuoteMessage(
   const tags: string[] = [];
   if (quote.pieza_unica) tags.push("Pieza a pedido");
   if (quote.madera_rescatada) tags.push("Madera rescatada de casas derrumbadas");
+  if (quote.extra_wifi) tags.push("Dimmer WiFi");
+  if (quote.extra_cct) tags.push("Luz CCT + Control remoto");
+
+  const qtyText = res.cantidad > 1 ? ` (×${res.cantidad} unidades)` : "";
 
   const lines = [
     saludo,
     "",
-    `💡 *Proyecto:* ${quote.descripcion}`,
+    `💡 *Proyecto:* ${quote.descripcion}${qtyText}`,
     ...(quote.cliente_ciudad ? [`📍 *Ciudad:* ${quote.cliente_ciudad}`] : []),
     ...(tags.length ? [`✨ *Características:* ${tags.join(" · ")}`] : []),
     ...(quote.notas ? [`📝 *Detalle:* ${quote.notas}`] : []),
+    ...(res.descuentoPct > 0
+      ? [`🏷️ *Descuento aplicado:* ${res.descuentoPct}%`]
+      : []),
+    ...(res.costoEnvio > 0
+      ? [`📦 *Embalaje / Envío incluido:* ${formatCLP(res.costoEnvio)}`]
+      : []),
     "",
-    `💰 *Valor Neto:* ${formatCLP(res.precioSinIva)}`,
-    `🧾 *IVA (${Math.round(config.iva * 100)}%):* ${formatCLP(res.precioConIva - res.precioSinIva)}`,
+    `💰 *Valor Neto:* ${formatCLP(res.netoCuadrado)}`,
+    `🧾 *IVA (${Math.round(config.iva * 100)}%):* ${formatCLP(res.ivaCuadrado)}`,
     `✅ *Total Final (con IVA):* *${formatCLP(res.precioSugerido)}*`,
     "",
     "🏦 *Datos para transferencia (50% abono):*",
@@ -168,20 +228,20 @@ export function buildClientEmailMailtoUrl(
     | "horas"
     | "pieza_unica"
     | "madera_rescatada"
+    | "cantidad"
+    | "descuento_pct"
+    | "extra_wifi"
+    | "extra_cct"
+    | "costo_envio_embalaje"
     | "notas"
   >,
-  config: LaluConfig
+  config: LaluConfig,
+  componentes: Componente[] = []
 ): string | null {
   const to = (quote.cliente_correo || "").trim();
   if (!to || !to.includes("@")) return null;
 
-  const res = calcCotizacion(
-    quote.costo_materiales,
-    quote.horas,
-    quote.pieza_unica,
-    quote.madera_rescatada,
-    config
-  );
+  const res = getQuoteCalc(quote, config, componentes);
 
   const numLabel =
     typeof quote.numero_cotizacion === "number" && quote.numero_cotizacion > 0
@@ -197,19 +257,29 @@ export function buildClientEmailMailtoUrl(
   const tags: string[] = [];
   if (quote.pieza_unica) tags.push("Pieza a pedido");
   if (quote.madera_rescatada) tags.push("Madera rescatada de casas derrumbadas");
+  if (quote.extra_wifi) tags.push("Dimmer WiFi");
+  if (quote.extra_cct) tags.push("Luz CCT + Control remoto");
+
+  const qtyText = res.cantidad > 1 ? ` (×${res.cantidad} unidades)` : "";
 
   const bodyLines = [
     greeting,
     "",
     `Gracias por escribirnos desde www.lalulamparas.com. Te comparto la cotización${numLabel} para tu proyecto:`,
     "",
-    `Proyecto: ${quote.descripcion}`,
+    `Proyecto: ${quote.descripcion}${qtyText}`,
     ...(quote.cliente_ciudad ? [`Ciudad: ${quote.cliente_ciudad}`] : []),
     ...(tags.length ? [`Características: ${tags.join(" · ")}`] : []),
     ...(quote.notas ? [`Detalle: ${quote.notas}`] : []),
+    ...(res.descuentoPct > 0
+      ? [`Descuento aplicado: ${res.descuentoPct}%`]
+      : []),
+    ...(res.costoEnvio > 0
+      ? [`Embalaje / Envío incluido: ${formatCLP(res.costoEnvio)}`]
+      : []),
     "",
-    `Valor neto: ${formatCLP(res.precioSinIva)}`,
-    `IVA (${Math.round(config.iva * 100)}%): ${formatCLP(res.precioConIva - res.precioSinIva)}`,
+    `Valor neto: ${formatCLP(res.netoCuadrado)}`,
+    `IVA (${Math.round(config.iva * 100)}%): ${formatCLP(res.ivaCuadrado)}`,
     `Total final (IVA incluido): ${formatCLP(res.precioSugerido)}`,
     `Abono inicial 50% para agendar taller: ${formatCLP(abono50)}`,
     "",
@@ -232,6 +302,48 @@ export function buildClientEmailMailtoUrl(
   return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines.join("\n"))}`;
 }
 
+export function buildWhatsAppFollowUpMessage(
+  quote: Pick<Cotizacion, "numero_cotizacion" | "descripcion" | "cliente_nombre">,
+  _config?: LaluConfig
+): string {
+  void _config;
+  const numLabel =
+    typeof quote.numero_cotizacion === "number" && quote.numero_cotizacion > 0
+      ? ` ${formatQuoteNumber(quote.numero_cotizacion)}`
+      : "";
+  const saludo = quote.cliente_nombre ? `Hola ${quote.cliente_nombre}!` : "Hola!";
+  return [
+    `${saludo} Te escribo de *${LALU_CONTACT.brand}* para saber si pudiste revisar la cotización${numLabel} de *${quote.descripcion}*.`,
+    "",
+    "Si quieres ajustar el largo, el tono de luz, ver opciones de madera o resolver alguna duda de instalación/envío, feliz lo conversamos 🙌",
+  ].join("\n");
+}
+
+export function buildEmailFollowUpMailtoUrl(
+  quote: Pick<Cotizacion, "numero_cotizacion" | "descripcion" | "cliente_nombre" | "cliente_correo">
+): string | null {
+  const to = (quote.cliente_correo || "").trim();
+  if (!to || !to.includes("@")) return null;
+  const numLabel =
+    typeof quote.numero_cotizacion === "number" && quote.numero_cotizacion > 0
+      ? ` ${formatQuoteNumber(quote.numero_cotizacion)}`
+      : "";
+  const subject = `Seguimiento Cotización${numLabel} — ${quote.descripcion} | ${LALU_CONTACT.brand}`;
+  const greeting = quote.cliente_nombre ? `Hola ${quote.cliente_nombre},` : "Hola,";
+  const body = [
+    greeting,
+    "",
+    `Te escribo brevemente para saber si pudiste revisar la cotización${numLabel} de "${quote.descripcion}".`,
+    "",
+    "Si necesitas ajustar medidas, tipo de luz o tienes cualquier duda sobre plazos o envío, feliz lo conversamos por acá o por WhatsApp:",
+    LALU_CONTACT.whatsappDisplay,
+    "",
+    "Un saludo,",
+    LALU_CONTACT.brand,
+  ].join("\n");
+  return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
 export type QuotePDFInput = Pick<
   Cotizacion,
   | "numero_cotizacion"
@@ -244,21 +356,21 @@ export type QuotePDFInput = Pick<
   | "horas"
   | "pieza_unica"
   | "madera_rescatada"
+  | "cantidad"
+  | "descuento_pct"
+  | "extra_wifi"
+  | "extra_cct"
+  | "costo_envio_embalaje"
   | "notas"
 >;
 
 export function buildQuotePDFDoc(
   quote: QuotePDFInput,
   config: LaluConfig,
-  logoDataUrl: string | null
+  logoDataUrl: string | null,
+  componentes: Componente[] = []
 ): jsPDF {
-  const res = calcCotizacion(
-    quote.costo_materiales,
-    quote.horas,
-    quote.pieza_unica,
-    quote.madera_rescatada,
-    config
-  );
+  const res = getQuoteCalc(quote, config, componentes);
 
   const doc = new jsPDF();
   const fecha = new Date().toLocaleDateString("es-CL", {
@@ -375,7 +487,7 @@ export function buildQuotePDFDoc(
   doc.setFontSize(12.5);
   doc.setTextColor(28, 25, 23);
   const rawDescLines = doc.splitTextToSize(
-    quote.descripcion || "Lámpara artesanal",
+    `${quote.descripcion || "Lámpara artesanal"}${res.cantidad > 1 ? ` (×${res.cantidad} unidades)` : ""}`,
     contentW
   );
   const descLines =
@@ -388,6 +500,10 @@ export function buildQuotePDFDoc(
   const extras: string[] = [];
   if (quote.pieza_unica) extras.push("Pieza a pedido");
   if (quote.madera_rescatada) extras.push("Madera rescatada de casas derrumbadas");
+  if (quote.extra_wifi) extras.push("Dimmer WiFi");
+  if (quote.extra_cct) extras.push("Luz CCT + Control remoto");
+  if (res.descuentoPct > 0) extras.push(`Descuento ${res.descuentoPct}%`);
+  if (res.costoEnvio > 0) extras.push(`Embalaje/Envío incluido (${formatCLP(res.costoEnvio)})`);
 
   if (extras.length > 0) {
     doc.setFont("helvetica", "normal");
@@ -427,11 +543,11 @@ export function buildQuotePDFDoc(
   doc.setFontSize(9.5);
   doc.setTextColor(68, 64, 60);
   doc.text("Valor neto", marginX, y);
-  doc.text(formatCLP(res.precioSinIva), rightX, y, { align: "right" });
+  doc.text(formatCLP(res.netoCuadrado), rightX, y, { align: "right" });
   y += 7;
 
   doc.text(`IVA (${Math.round(config.iva * 100)}%)`, marginX, y);
-  doc.text(formatCLP(res.precioConIva - res.precioSinIva), rightX, y, {
+  doc.text(formatCLP(res.ivaCuadrado), rightX, y, {
     align: "right",
   });
   y += 5;
@@ -605,7 +721,7 @@ export function buildQuotePDFDoc(
     marginX,
     280
   );
-  doc.text(`${LALU_CONTACT.email}  ·  lalulamparas.cl`, rightX, 280, {
+  doc.text(`${LALU_CONTACT.email}  ·  lalulamparas.com`, rightX, 280, {
     align: "right",
   });
 
@@ -614,10 +730,11 @@ export function buildQuotePDFDoc(
 
 export async function downloadQuotePDF(
   quote: QuotePDFInput,
-  config: LaluConfig
+  config: LaluConfig,
+  componentes: Componente[] = []
 ) {
   const logoDataUrl = await getLogoDataUrl();
-  const doc = buildQuotePDFDoc(quote, config, logoDataUrl);
+  const doc = buildQuotePDFDoc(quote, config, logoDataUrl, componentes);
 
   const safeSlug = (quote.descripcion || "cotizacion")
     .toLowerCase()
@@ -699,4 +816,144 @@ export function buildWhatsAppFinalBalanceReminder(cliente: ClienteMadera): strin
     "",
     "¡Quedo atento para coordinar la entrega! 🙌",
   ].join("\n");
+}
+
+export function buildWhatsAppStarkenDispatchMessage(cliente: ClienteMadera): string {
+  const codigo = (cliente.starken_codigo || "").trim();
+  return [
+    `Hola ${cliente.nombre}! Te escribo desde *${LALU_CONTACT.brand}* para contarte que tu *${cliente.tipo_madera || "lámpara"}* ya fue despachada vía Starken ✨`,
+    "",
+    ...(codigo ? [`📦 *N° de orden Starken:* ${codigo}`] : []),
+    "🔎 *Seguimiento:* https://www.starken.cl/seguimiento",
+    "",
+    "Cualquier duda cuando llegue me avisas 🙌",
+  ].join("\n");
+}
+
+function escapeCsvCell(value: unknown): string {
+  const str = String(value ?? "");
+  if (/[;"\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function triggerCsvDownload(filename: string, headers: string[], rows: unknown[][]) {
+  const lines = [
+    headers.map(escapeCsvCell).join(";"),
+    ...rows.map((r) => r.map(escapeCsvCell).join(";")),
+  ];
+  const blob = new Blob([`\uFEFF${lines.join("\r\n")}`], {
+    type: "text/csv;charset=utf-8;",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function buildQuotesCsvContent(
+  cotizaciones: Cotizacion[],
+  config: LaluConfig,
+  componentes: Componente[] = []
+): { headers: string[]; rows: unknown[][] } {
+  const headers = [
+    "N° Cotización",
+    "Fecha",
+    "Origen",
+    "Estado Revisión",
+    "Estado Comercial",
+    "Cliente",
+    "Perfil",
+    "Correo",
+    "Teléfono",
+    "Ciudad",
+    "Proyecto",
+    "Cantidad",
+    "Materiales Unit.",
+    "Horas Unit.",
+    "Descuento %",
+    "Envío/Embalaje",
+    "Neto Cuadrado",
+    "IVA",
+    "Total c/IVA",
+    "Ganancia Neta Est.",
+  ];
+  const rows = cotizaciones.map((q) => {
+    const calc = getQuoteCalc(q, config, componentes);
+    return [
+      formatQuoteNumber(q.numero_cotizacion),
+      q.created_at ? q.created_at.slice(0, 10) : "",
+      q.origen || "manual",
+      q.estado_revision || "lista",
+      q.estado_comercial || "pendiente",
+      q.cliente_nombre,
+      q.cliente_perfil || "",
+      q.cliente_correo || "",
+      q.cliente_telefono || "",
+      q.cliente_ciudad || "",
+      q.descripcion,
+      calc.cantidad,
+      Math.round(calc.materialesUnitario),
+      q.horas,
+      calc.descuentoPct,
+      calc.costoEnvio,
+      calc.netoCuadrado,
+      calc.ivaCuadrado,
+      calc.precioSugerido,
+      Math.round(calc.gananciaNeta),
+    ];
+  });
+  return { headers, rows };
+}
+
+export function downloadQuotesCSV(
+  cotizaciones: Cotizacion[],
+  config: LaluConfig,
+  componentes: Componente[] = []
+) {
+  const { headers, rows } = buildQuotesCsvContent(cotizaciones, config, componentes);
+  const stamp = new Date().toISOString().slice(0, 10);
+  triggerCsvDownload(`lalu-cotizaciones-${stamp}.csv`, headers, rows);
+}
+
+export function downloadOrdersCSV(clientes: ClienteMadera[]) {
+  const headers = [
+    "Fecha Ingreso",
+    "Cliente",
+    "Teléfono",
+    "Correo",
+    "Ciudad",
+    "Instagram",
+    "Producto",
+    "Estado",
+    "Fecha Entrega Est.",
+    "N° Starken",
+    "Precio Total",
+    "Abonado",
+    "Saldo Pendiente",
+    "Notas",
+  ];
+  const rows = clientes.map((c) => [
+    c.created_at ? c.created_at.slice(0, 10) : "",
+    c.nombre,
+    c.telefono,
+    c.correo || "",
+    c.ciudad || "",
+    c.instagram,
+    c.tipo_madera,
+    c.estado,
+    c.fecha_entrega_estimada || "",
+    c.starken_codigo || "",
+    Math.round(c.precio_cotizado),
+    Math.round(c.abono),
+    Math.max(0, Math.round(c.precio_cotizado - c.abono)),
+    c.notas,
+  ]);
+  const stamp = new Date().toISOString().slice(0, 10);
+  triggerCsvDownload(`lalu-pedidos-espera-${stamp}.csv`, headers, rows);
 }

@@ -43,13 +43,17 @@ function isRateLimited(ip: string): boolean {
   return false;
 }
 
-function getCorsHeaders(request: NextRequest): HeadersInit {
-  const origin = request.headers.get("origin") || "";
+function getAllowedOrigins(): Set<string> {
   const extra = (process.env.ALLOWED_WEB_ORIGINS || "")
     .split(",")
     .map((o) => o.trim())
     .filter(Boolean);
-  const allowedSet = new Set([...BASE_ALLOWED_ORIGINS, ...extra]);
+  return new Set([...BASE_ALLOWED_ORIGINS, ...extra]);
+}
+
+function getCorsHeaders(request: NextRequest): HeadersInit {
+  const origin = request.headers.get("origin") || "";
+  const allowedSet = getAllowedOrigins();
   const allowOrigin = allowedSet.has(origin) ? origin : "https://lalulamparas.com";
 
   return {
@@ -62,7 +66,7 @@ function getCorsHeaders(request: NextRequest): HeadersInit {
 
 function isMissingColumnError(message: string, code?: string): boolean {
   if (code === "42703") return true;
-  return /origen|estado_revision|cliente_perfil|desglose_calculo|receta_web|column .* does not exist/i.test(
+  return /origen|estado_revision|estado_comercial|enviada_en|cantidad|descuento_pct|extra_wifi|extra_cct|costo_envio_embalaje|cliente_perfil|desglose_calculo|receta_web|column .* does not exist/i.test(
     message
   );
 }
@@ -93,6 +97,16 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const corsHeaders = getCorsHeaders(request);
+
+  // Bloqueo de orígenes desconocidos desde navegador
+  const reqOrigin = (request.headers.get("origin") || "").trim();
+  const authHeader = request.headers.get("authorization") || "";
+  if (reqOrigin && !getAllowedOrigins().has(reqOrigin) && !authHeader.toLowerCase().startsWith("bearer ")) {
+    return NextResponse.json(
+      { ok: false, error: "Origen no autorizado." },
+      { status: 403, headers: corsHeaders }
+    );
+  }
 
   const clientIp =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -164,12 +178,12 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const nombre = typeof body.nombre === "string" ? body.nombre.trim() : "";
-  const perfil = typeof body.perfil === "string" ? body.perfil.trim() : "";
-  const correo = typeof body.correo === "string" ? body.correo.trim() : "";
-  const ciudad = typeof body.ciudad === "string" ? body.ciudad.trim() : "";
-  const tipo = typeof body.tipo === "string" ? body.tipo.trim() : "Lámpara colgante";
-  const detalle = typeof body.detalle === "string" ? body.detalle.trim() : "";
+  const nombre = typeof body.nombre === "string" ? body.nombre.trim().slice(0, 120) : "";
+  const perfil = typeof body.perfil === "string" ? body.perfil.trim().slice(0, 80) : "";
+  const correo = typeof body.correo === "string" ? body.correo.trim().slice(0, 160) : "";
+  const ciudad = typeof body.ciudad === "string" ? body.ciudad.trim().slice(0, 120) : "";
+  const tipo = typeof body.tipo === "string" ? body.tipo.trim().slice(0, 80) : "Lámpara colgante";
+  const detalle = typeof body.detalle === "string" ? body.detalle.trim().slice(0, 2000) : "";
   const canalRaw = typeof body.canal === "string" ? body.canal.trim().toLowerCase() : "whatsapp";
   const canal: "whatsapp" | "correo" | "prueba" =
     canalRaw === "correo" ? "correo" : canalRaw === "prueba" ? "prueba" : "whatsapp";
@@ -182,6 +196,22 @@ export async function POST(request: NextRequest) {
       },
       { status: 400, headers: corsHeaders }
     );
+  }
+
+  // Límite anti-flood persistente respaldado en Supabase (máx. 25 solicitudes web / 10 min)
+  if (canal !== "prueba") {
+    const tenMinAgo = new Date(Date.now() - RATE_LIMIT_WINDOW_MS).toISOString();
+    const floodCheck = await supabaseAdmin
+      .from("cotizaciones")
+      .select("id", { count: "exact", head: true })
+      .neq("origen", "manual")
+      .gte("created_at", tenMinAgo);
+    if (!floodCheck.error && (floodCheck.count ?? 0) >= 25) {
+      return NextResponse.json(
+        { ok: false, error: "Límite temporal de solicitudes alcanzado. Intenta más tarde." },
+        { status: 429, headers: corsHeaders }
+      );
+    }
   }
 
   const medidas =
@@ -282,6 +312,12 @@ export async function POST(request: NextRequest) {
     notas: estimate.notas,
     origen: estimate.origen,
     estado_revision: estimate.estado_revision,
+    estado_comercial: "pendiente",
+    cantidad: 1,
+    descuento_pct: 0,
+    extra_wifi: false,
+    extra_cct: false,
+    costo_envio_embalaje: 0,
     desglose_calculo: estimate.desglose_calculo,
   };
 

@@ -4,7 +4,6 @@ import React, { useMemo, useState } from "react";
 import {
   Plus,
   Search,
-  Trash2,
   MessageCircle,
   Check,
   Phone,
@@ -13,6 +12,12 @@ import {
   BellRing,
   CheckCircle2,
   Clock,
+  Mail,
+  MapPin,
+  Truck,
+  Download,
+  PackageMinus,
+  CalendarClock,
 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { formatCLP } from "@/lib/calculations";
@@ -20,10 +25,13 @@ import {
   buildClientWhatsAppUrl,
   buildWhatsAppDepositReminder,
   buildWhatsAppFinalBalanceReminder,
+  buildWhatsAppStarkenDispatchMessage,
   buildWhatsAppWoodClientMessage,
   copyTextSafely,
+  downloadOrdersCSV,
 } from "@/lib/export";
 import type { ClienteMadera, EstadoPedidoMadera } from "@/lib/types";
+import { ConfirmDeleteButton } from "./ui/ConfirmDeleteButton";
 
 const ESTADOS: EstadoPedidoMadera[] = [
   "Por cotizar",
@@ -44,6 +52,10 @@ type QuickFilter = "Todos" | "Falta 50% Abono" | "Falta 50% Saldo" | EstadoPedid
 export function ClientesMaderaView() {
   const {
     clientesMadera,
+    cotizaciones,
+    lamparas,
+    componentes,
+    updateComponente,
     addClienteMadera,
     updateClienteMadera,
     deleteClienteMadera,
@@ -54,10 +66,14 @@ export function ClientesMaderaView() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<QuickFilter>("Todos");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [starkenDrafts, setStarkenDrafts] = useState<Record<string, string>>({});
 
   const [form, setForm] = useState({
     nombre: "",
     telefono: "",
+    correo: "",
+    ciudad: "",
     instagram: "",
     tipo_madera: "",
     medidas: "",
@@ -65,6 +81,8 @@ export function ClientesMaderaView() {
     precio_cotizado: "0",
     abono: "0",
     estado: "Aprobado" as EstadoPedidoMadera,
+    fecha_entrega_estimada: "",
+    starken_codigo: "",
     notas: "",
   });
 
@@ -131,6 +149,8 @@ export function ClientesMaderaView() {
     setForm({
       nombre: "",
       telefono: "",
+      correo: "",
+      ciudad: "",
       instagram: "",
       tipo_madera: "",
       medidas: "",
@@ -138,6 +158,8 @@ export function ClientesMaderaView() {
       precio_cotizado: "0",
       abono: "0",
       estado: "Aprobado",
+      fecha_entrega_estimada: "",
+      starken_codigo: "",
       notas: "",
     });
     setEditingId(null);
@@ -150,6 +172,8 @@ export function ClientesMaderaView() {
     const payload = {
       nombre: form.nombre.trim(),
       telefono: form.telefono.trim(),
+      correo: form.correo.trim(),
+      ciudad: form.ciudad.trim(),
       instagram: form.instagram.trim(),
       tipo_madera: form.tipo_madera.trim(),
       medidas: form.medidas.trim(),
@@ -157,13 +181,15 @@ export function ClientesMaderaView() {
       precio_cotizado: Number(form.precio_cotizado) || 0,
       abono: Number(form.abono) || 0,
       estado: form.estado,
+      fecha_entrega_estimada: form.fecha_entrega_estimada || null,
+      starken_codigo: form.starken_codigo.trim(),
       notas: form.notas.trim(),
     };
 
     if (editingId) {
       await updateClienteMadera(editingId, payload);
     } else {
-      await addClienteMadera(payload);
+      await addClienteMadera({ ...payload, stock_descontado: false });
     }
     resetForm();
   };
@@ -172,6 +198,8 @@ export function ClientesMaderaView() {
     setForm({
       nombre: c.nombre,
       telefono: c.telefono,
+      correo: c.correo || "",
+      ciudad: c.ciudad || "",
       instagram: c.instagram,
       tipo_madera: c.tipo_madera,
       medidas: c.medidas,
@@ -179,10 +207,98 @@ export function ClientesMaderaView() {
       precio_cotizado: String(c.precio_cotizado),
       abono: String(c.abono),
       estado: c.estado,
+      fecha_entrega_estimada: c.fecha_entrega_estimada || "",
+      starken_codigo: c.starken_codigo || "",
       notas: c.notas,
     });
     setEditingId(c.id);
     setShowForm(true);
+  };
+
+  const normText = (s: string) =>
+    (s || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/(\d)\s+([a-z])/g, "$1$2")
+      .trim();
+
+  const deductStockForOrder = async (c: ClienteMadera) => {
+    const linkedQuote = c.cotizacion_id
+      ? cotizaciones.find((q) => q.id === c.cotizacion_id)
+      : undefined;
+    const qty = Math.max(1, linkedQuote?.cantidad ?? 1);
+    const linkedLampara = linkedQuote?.lampara_id
+      ? lamparas.find((l) => l.id === linkedQuote.lampara_id)
+      : undefined;
+
+    const toDeduct: Array<{ nombre: string; cantidad: number }> = [];
+    if (linkedQuote?.desglose_calculo?.componentes?.length) {
+      for (const item of linkedQuote.desglose_calculo.componentes) {
+        toDeduct.push({ nombre: item.nombre, cantidad: item.cantidad * qty });
+      }
+    } else if (linkedLampara?.items?.length) {
+      for (const item of linkedLampara.items) {
+        toDeduct.push({ nombre: item.nombre, cantidad: item.cantidad * qty });
+      }
+    }
+
+    if (toDeduct.length === 0) {
+      setActionNotice("Este pedido no tiene receta vinculada para descontar stock.");
+      setTimeout(() => setActionNotice(null), 3500);
+      return;
+    }
+
+    let updatedCount = 0;
+    for (const d of toDeduct) {
+      const target = normText(d.nombre);
+      const comp = componentes.find(
+        (x) =>
+          normText(x.nombre) === target ||
+          (target.length >= 6 &&
+            (normText(x.nombre).includes(target) || target.includes(normText(x.nombre))))
+      );
+      if (!comp) continue;
+      const nextStock = Math.max(0, Math.round((Number(comp.stock) - d.cantidad) * 100) / 100);
+      await updateComponente(comp.id, { stock: nextStock });
+      updatedCount++;
+    }
+
+    await updateClienteMadera(c.id, { stock_descontado: true });
+    setActionNotice(
+      `Stock descontado en ${updatedCount} componente(s) para ${c.nombre}.`
+    );
+    setTimeout(() => setActionNotice(null), 4000);
+  };
+
+  const getDeliveryUrgency = (c: ClienteMadera) => {
+    if (!c.fecha_entrega_estimada || c.estado === "Entregado") return null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const target = new Date(`${c.fecha_entrega_estimada}T00:00:00`);
+    const diffDays = Math.round((target.getTime() - today.getTime()) / 86400000);
+    if (diffDays < 0) {
+      return {
+        label: `Atrasado ${Math.abs(diffDays)}d`,
+        className: "bg-red-100 text-red-800 border-red-200",
+      };
+    }
+    if (diffDays === 0) {
+      return {
+        label: "Entrega hoy",
+        className: "bg-amber-200 text-amber-950 border-amber-300",
+      };
+    }
+    if (diffDays <= 3) {
+      return {
+        label: `Entrega en ${diffDays}d`,
+        className: "bg-amber-50 text-amber-900 border-amber-200",
+      };
+    }
+    return {
+      label: `Entrega ${c.fecha_entrega_estimada}`,
+      className: "bg-stone-100 text-stone-600 border-stone-200",
+    };
   };
 
   const sendOrCopyWhatsApp = async (key: string, phone: string, text: string) => {
@@ -223,17 +339,36 @@ export function ClientesMaderaView() {
             Controla tu fila de producción, registra el 50% de abono inicial y envía recordatorios amables del 50% restante.
           </p>
         </div>
-        <button
-          onClick={() => {
-            if (showForm) resetForm();
-            else setShowForm(true);
-          }}
-          className="inline-flex items-center gap-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white px-4 py-2.5 text-xs font-semibold transition active:scale-[0.98] cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          Nuevo Pedido Manual
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => downloadOrdersCSV(filtered)}
+            disabled={filtered.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 px-3 py-2.5 text-xs font-medium text-stone-700 transition cursor-pointer disabled:opacity-40"
+            title="Exportar pedidos visibles a CSV para Excel"
+          >
+            <Download className="w-4 h-4" />
+            Excel
+          </button>
+          <button
+            onClick={() => {
+              if (showForm) resetForm();
+              else setShowForm(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white px-4 py-2.5 text-xs font-semibold transition active:scale-[0.98] cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Nuevo Pedido Manual
+          </button>
+        </div>
       </div>
+
+      {actionNotice && (
+        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-medium text-emerald-800 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          {actionNotice}
+        </div>
+      )}
 
       {/* Recordatorios de cobro accionables */}
       {(metrics.faltaAbonoCount > 0 || metrics.faltaSaldoCount > 0) && (
@@ -333,6 +468,51 @@ export function ClientesMaderaView() {
                 value={form.instagram}
                 onChange={(e) => setForm({ ...form, instagram: e.target.value })}
                 placeholder="@cliente"
+                className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-stone-700 mb-1">Correo</label>
+              <input
+                type="email"
+                value={form.correo}
+                onChange={(e) => setForm({ ...form, correo: e.target.value })}
+                placeholder="cliente@correo.cl"
+                className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-stone-700 mb-1">Ciudad</label>
+              <input
+                type="text"
+                value={form.ciudad}
+                onChange={(e) => setForm({ ...form, ciudad: e.target.value })}
+                placeholder="Ej: Santiago"
+                className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-stone-700 mb-1">
+                Entrega estimada
+              </label>
+              <input
+                type="date"
+                value={form.fecha_entrega_estimada}
+                onChange={(e) =>
+                  setForm({ ...form, fecha_entrega_estimada: e.target.value })
+                }
+                className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-stone-700 mb-1">
+                N° seguimiento Starken
+              </label>
+              <input
+                type="text"
+                value={form.starken_codigo}
+                onChange={(e) => setForm({ ...form, starken_codigo: e.target.value })}
+                placeholder="Ej: 123456789"
                 className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm"
               />
             </div>
@@ -501,12 +681,37 @@ export function ClientesMaderaView() {
                             <Phone className="w-3 h-3" /> {c.telefono}
                           </span>
                         )}
+                        {c.correo && (
+                          <a
+                            href={`mailto:${c.correo}`}
+                            className="inline-flex items-center gap-1 text-sky-700 hover:underline"
+                          >
+                            <Mail className="w-3 h-3" /> {c.correo}
+                          </a>
+                        )}
+                        {c.ciudad && (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="w-3 h-3" /> {c.ciudad}
+                          </span>
+                        )}
                         {c.instagram && (
                           <span className="inline-flex items-center gap-1 text-amber-700">
                             <AtSign className="w-3 h-3" /> {c.instagram}
                           </span>
                         )}
                       </div>
+                      {(() => {
+                        const urgency = getDeliveryUrgency(c);
+                        if (!urgency) return null;
+                        return (
+                          <span
+                            className={`mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${urgency.className}`}
+                          >
+                            <CalendarClock className="w-3 h-3" />
+                            {urgency.label}
+                          </span>
+                        );
+                      })()}
                     </div>
 
                     <select
@@ -568,6 +773,68 @@ export function ClientesMaderaView() {
                         style={{ width: `${pct}%` }}
                       />
                     </div>
+                  </div>
+                  {/* Seguimiento Starken + descuento opcional de stock */}
+                  <div className="pt-1 flex flex-col sm:flex-row sm:items-center gap-2 text-xs">
+                    <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                      <Truck className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                      <input
+                        type="text"
+                        placeholder="N° orden Starken"
+                        value={starkenDrafts[c.id] ?? c.starken_codigo ?? ""}
+                        onChange={(e) =>
+                          setStarkenDrafts((prev) => ({
+                            ...prev,
+                            [c.id]: e.target.value,
+                          }))
+                        }
+                        onBlur={() => {
+                          const nextVal = (starkenDrafts[c.id] ?? c.starken_codigo ?? "").trim();
+                          if (nextVal !== (c.starken_codigo ?? "").trim()) {
+                            void updateClienteMadera(c.id, { starken_codigo: nextVal });
+                          }
+                        }}
+                        className="flex-1 min-w-0 rounded-lg border border-stone-200 bg-white px-2 py-1 text-[11px] tabular-nums"
+                      />
+                      {(starkenDrafts[c.id] ?? c.starken_codigo ?? "").trim() && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const code = (starkenDrafts[c.id] ?? c.starken_codigo ?? "").trim();
+                            void updateClienteMadera(c.id, { starken_codigo: code });
+                            void sendOrCopyWhatsApp(
+                              `stk-${c.id}`,
+                              c.telefono,
+                              buildWhatsAppStarkenDispatchMessage({
+                                ...c,
+                                starken_codigo: code,
+                              })
+                            );
+                          }}
+                          className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-semibold cursor-pointer"
+                          title="Enviar código Starken por WhatsApp"
+                        >
+                          {copiedKey === `stk-${c.id}` ? "Copiado" : "Avisar Starken"}
+                        </button>
+                      )}
+                    </div>
+
+                    {c.estado === "En fabricación" && !c.stock_descontado && (
+                      <button
+                        type="button"
+                        onClick={() => void deductStockForOrder(c)}
+                        className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-300 bg-white hover:bg-stone-100 text-stone-700 text-[11px] font-medium cursor-pointer"
+                        title="Descontar los componentes usados desde tu inventario"
+                      >
+                        <PackageMinus className="w-3.5 h-3.5" />
+                        Descontar stock
+                      </button>
+                    )}
+                    {c.stock_descontado && (
+                      <span className="shrink-0 text-[10px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                        Stock descontado
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -691,14 +958,10 @@ export function ClientesMaderaView() {
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteClienteMadera(c.id)}
-                      className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
-                      title="Eliminar"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <ConfirmDeleteButton
+                      onConfirm={() => deleteClienteMadera(c.id)}
+                      title="Eliminar pedido"
+                    />
                   </div>
                 </div>
               </div>

@@ -214,23 +214,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!isCloud || !supabase) {
-      try {
-        const raw = localStorage.getItem(LS_KEY);
-        const parsed = raw ? JSON.parse(raw) : buildLocalSeed();
-        if (!raw) localStorage.setItem(LS_KEY, JSON.stringify(parsed));
-        setConfig(parsed.config ?? DEFAULT_CONFIG);
-        setComponentes(parsed.componentes ?? []);
-        setLamparas(parsed.lamparas ?? []);
-        setCotizaciones(parsed.cotizaciones ?? []);
-        setClientesMadera(parsed.clientesMadera ?? []);
-      } catch {
-        const seed = buildLocalSeed();
-        setConfig(seed.config);
-        setComponentes(seed.componentes);
-        setCotizaciones(seed.cotizaciones);
-      }
-      setLoading(false);
-      return;
+      const id = window.setTimeout(() => {
+        try {
+          const raw = localStorage.getItem(LS_KEY);
+          const parsed = raw ? JSON.parse(raw) : buildLocalSeed();
+          if (!raw) localStorage.setItem(LS_KEY, JSON.stringify(parsed));
+          setConfig(parsed.config ?? DEFAULT_CONFIG);
+          setComponentes(parsed.componentes ?? []);
+          setLamparas(parsed.lamparas ?? []);
+          setCotizaciones(parsed.cotizaciones ?? []);
+          setClientesMadera(parsed.clientesMadera ?? []);
+        } catch {
+          const seed = buildLocalSeed();
+          setConfig(seed.config);
+          setComponentes(seed.componentes);
+          setCotizaciones(seed.cotizaciones);
+        }
+        setLoading(false);
+      }, 0);
+      return () => window.clearTimeout(id);
     }
 
     supabase.auth.getSession().then(({ data }) => {
@@ -282,11 +284,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (checkErr(r1)) return;
     const r2 = await supabase
       .from("componentes")
-      .insert(seed.componentes.map(({ id: _id, ...rest }) => rest));
+      .insert(
+        seed.componentes.map((c) => {
+          const copy: Partial<Componente> = { ...c };
+          delete copy.id;
+          return copy;
+        })
+      );
     if (checkErr(r2)) return;
     const r3 = await supabase
       .from("cotizaciones")
-      .insert(seed.cotizaciones.map(({ id: _id, ...rest }) => rest));
+      .insert(
+        seed.cotizaciones.map((c) => {
+          const copy: Partial<Cotizacion> = { ...c };
+          delete copy.id;
+          return copy;
+        })
+      );
     if (checkErr(r3)) return;
     await loadCloudData();
   };
@@ -294,7 +308,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const isMissingSchemaColumn = (err?: { message?: string; code?: string } | null) => {
     if (!err) return false;
     if (err.code === "42703") return true;
-    return /origen|estado_revision|cliente_perfil|desglose_calculo|receta_web|column .* does not exist/i.test(
+    return /origen|estado_revision|estado_comercial|enviada_en|cantidad|descuento_pct|extra_wifi|extra_cct|costo_envio_embalaje|cliente_perfil|desglose_calculo|receta_web|correo|ciudad|cotizacion_id|fecha_entrega_estimada|starken_codigo|stock_descontado|column .* does not exist/i.test(
       err.message || ""
     );
   };
@@ -412,6 +426,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       numero_cotizacion: nextNum,
       origen: item.origen ?? "manual",
       estado_revision: item.estado_revision ?? "lista",
+      estado_comercial: item.estado_comercial ?? "pendiente",
+      cantidad: item.cantidad ?? 1,
+      descuento_pct: item.descuento_pct ?? 0,
+      extra_wifi: item.extra_wifi ?? false,
+      extra_cct: item.extra_cct ?? false,
+      costo_envio_embalaje: item.costo_envio_embalaje ?? 0,
       cliente_perfil: item.cliente_perfil ?? "",
       desglose_calculo: item.desglose_calculo ?? null,
     };
@@ -422,6 +442,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const classicPayload = { ...withNum };
         delete classicPayload.origen;
         delete classicPayload.estado_revision;
+        delete classicPayload.estado_comercial;
+        delete classicPayload.enviada_en;
+        delete classicPayload.cantidad;
+        delete classicPayload.descuento_pct;
+        delete classicPayload.extra_wifi;
+        delete classicPayload.extra_cct;
+        delete classicPayload.costo_envio_embalaje;
         delete classicPayload.cliente_perfil;
         delete classicPayload.desglose_calculo;
         const fallbackRes = await supabase
@@ -458,6 +485,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const classicPatch = { ...patch };
         delete classicPatch.origen;
         delete classicPatch.estado_revision;
+        delete classicPatch.estado_comercial;
+        delete classicPatch.enviada_en;
+        delete classicPatch.cantidad;
+        delete classicPatch.descuento_pct;
+        delete classicPatch.extra_wifi;
+        delete classicPatch.extra_cct;
+        delete classicPatch.costo_envio_embalaje;
         delete classicPatch.cliente_perfil;
         delete classicPatch.desglose_calculo;
         if (Object.keys(classicPatch).length > 0) {
@@ -489,6 +523,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const addClienteMadera = async (item: Omit<ClienteMadera, "id">) => {
     if (isCloud && supabase) {
       const res = await supabase.from("clientes_madera").insert(item).select().single();
+      if (res.error && isMissingSchemaColumn(res.error)) {
+        const classicItem = { ...item };
+        delete classicItem.correo;
+        delete classicItem.ciudad;
+        delete classicItem.cotizacion_id;
+        delete classicItem.fecha_entrega_estimada;
+        delete classicItem.starken_codigo;
+        delete classicItem.stock_descontado;
+        const fallbackRes = await supabase
+          .from("clientes_madera")
+          .insert(classicItem)
+          .select()
+          .single();
+        if (!checkErr(fallbackRes) && fallbackRes.data) {
+          setClientesMadera((prev) => [fallbackRes.data as ClienteMadera, ...prev]);
+        }
+        return;
+      }
       if (!checkErr(res) && res.data) {
         setClientesMadera((prev) => [res.data as ClienteMadera, ...prev]);
       }
@@ -509,6 +561,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setClientesMadera(next);
     if (isCloud && supabase) {
       const res = await supabase.from("clientes_madera").update(patch).eq("id", id);
+      if (res.error && isMissingSchemaColumn(res.error)) {
+        const classicPatch = { ...patch };
+        delete classicPatch.correo;
+        delete classicPatch.ciudad;
+        delete classicPatch.cotizacion_id;
+        delete classicPatch.fecha_entrega_estimada;
+        delete classicPatch.starken_codigo;
+        delete classicPatch.stock_descontado;
+        if (Object.keys(classicPatch).length > 0) {
+          const fallbackRes = await supabase
+            .from("clientes_madera")
+            .update(classicPatch)
+            .eq("id", id);
+          checkErr(fallbackRes);
+        }
+        return;
+      }
       checkErr(res);
     } else {
       persistLocal({ clientesMadera: next });

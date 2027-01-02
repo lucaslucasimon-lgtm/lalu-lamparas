@@ -358,6 +358,15 @@
       "stock": 15.0,
       "link": "",
       "origen": "Alibaba"
+    },
+    {
+      "nombre": "Soporte de placa techo 85mm",
+      "categoria": "Piezas de lámparas",
+      "precio_unitario": 3000.0,
+      "unidad": "unidad",
+      "stock": 0.0,
+      "link": "",
+      "origen": "Local"
     }
   ],
   "quotes": [

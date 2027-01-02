@@ -156,6 +156,82 @@ export function buildWhatsAppQuoteMessage(
   return lines.join("\n");
 }
 
+export function buildClientEmailMailtoUrl(
+  quote: Pick<
+    Cotizacion,
+    | "numero_cotizacion"
+    | "descripcion"
+    | "cliente_nombre"
+    | "cliente_correo"
+    | "cliente_ciudad"
+    | "costo_materiales"
+    | "horas"
+    | "pieza_unica"
+    | "madera_rescatada"
+    | "notas"
+  >,
+  config: LaluConfig
+): string | null {
+  const to = (quote.cliente_correo || "").trim();
+  if (!to || !to.includes("@")) return null;
+
+  const res = calcCotizacion(
+    quote.costo_materiales,
+    quote.horas,
+    quote.pieza_unica,
+    quote.madera_rescatada,
+    config
+  );
+
+  const numLabel =
+    typeof quote.numero_cotizacion === "number" && quote.numero_cotizacion > 0
+      ? ` ${formatQuoteNumber(quote.numero_cotizacion)}`
+      : "";
+  const abono50 = Math.round(res.precioSugerido / 2);
+
+  const subject = `Cotización${numLabel} — ${quote.descripcion} | ${LALU_CONTACT.brand}`;
+  const greeting = quote.cliente_nombre
+    ? `Hola ${quote.cliente_nombre},`
+    : "Hola,";
+
+  const tags: string[] = [];
+  if (quote.pieza_unica) tags.push("Pieza a pedido");
+  if (quote.madera_rescatada) tags.push("Madera rescatada de casas derrumbadas");
+
+  const bodyLines = [
+    greeting,
+    "",
+    `Gracias por escribirnos desde www.lalulamparas.com. Te comparto la cotización${numLabel} para tu proyecto:`,
+    "",
+    `Proyecto: ${quote.descripcion}`,
+    ...(quote.cliente_ciudad ? [`Ciudad: ${quote.cliente_ciudad}`] : []),
+    ...(tags.length ? [`Características: ${tags.join(" · ")}`] : []),
+    ...(quote.notas ? [`Detalle: ${quote.notas}`] : []),
+    "",
+    `Valor neto: ${formatCLP(res.precioSinIva)}`,
+    `IVA (${Math.round(config.iva * 100)}%): ${formatCLP(res.precioConIva - res.precioSinIva)}`,
+    `Total final (IVA incluido): ${formatCLP(res.precioSugerido)}`,
+    `Abono inicial 50% para agendar taller: ${formatCLP(abono50)}`,
+    "",
+    "Datos para transferencia:",
+    LALU_CONTACT.razonSocial,
+    LALU_CONTACT.rut,
+    LALU_CONTACT.banco,
+    LALU_CONTACT.tipoCuenta,
+    LALU_CONTACT.numeroCuenta,
+    LALU_CONTACT.email,
+    "",
+    "Si quieres ajustar medidas o resolver cualquier duda, respóndeme este correo o escríbeme por WhatsApp:",
+    `${LALU_CONTACT.whatsappDisplay}`,
+    "",
+    "Saludos,",
+    LALU_CONTACT.brand,
+    "Punta Arenas · Envíos a todo Chile",
+  ];
+
+  return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines.join("\n"))}`;
+}
+
 export type QuotePDFInput = Pick<
   Cotizacion,
   | "numero_cotizacion"

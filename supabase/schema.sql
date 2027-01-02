@@ -10,6 +10,7 @@ create table if not exists public.lalu_config (
   recargo_madera_rescatada numeric not null default 0.10,
   iva numeric not null default 0.19,
   tasa_usd numeric not null default 950,
+  receta_web jsonb,
   updated_at timestamptz not null default now()
 );
 
@@ -65,12 +66,16 @@ create table if not exists public.cotizaciones (
   cliente_correo text not null default '',
   cliente_telefono text not null default '',
   cliente_ciudad text not null default '',
+  cliente_perfil text not null default '',
   lampara_id uuid references public.lamparas(id) on delete set null,
   costo_materiales numeric not null default 0,
   horas numeric not null default 0,
   pieza_unica boolean not null default false,
   madera_rescatada boolean not null default false,
   notas text not null default '',
+  origen text not null default 'manual',
+  estado_revision text not null default 'lista',
+  desglose_calculo jsonb,
   created_at timestamptz not null default now()
 );
 

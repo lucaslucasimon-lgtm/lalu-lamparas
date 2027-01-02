@@ -70,9 +70,13 @@ function AppShell() {
     (c) => c.estado !== "Entregado" && c.precio_cotizado > 0 && c.abono < c.precio_cotizado
   ).length;
 
+  const pendingWebCount = cotizaciones.filter(
+    (c) => c.estado_revision === "por_revisar"
+  ).length;
+
   const tabCounts: Partial<Record<TabKey, number>> = {
     lamparas: lamparas.length,
-    cotizador: cotizaciones.length,
+    cotizador: pendingWebCount > 0 ? pendingWebCount : cotizaciones.length,
     componentes: componentes.length,
     clientes: pendingPaymentsCount > 0 ? pendingPaymentsCount : clientesMadera.length,
   };
@@ -182,12 +186,16 @@ function AppShell() {
                 {typeof count === "number" && (
                   <span
                     className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
-                      active
-                        ? "bg-amber-400/20 text-amber-200"
-                        : "bg-stone-200/70 text-stone-600"
+                      tab.key === "cotizador" && pendingWebCount > 0
+                        ? "bg-amber-500 text-stone-950 font-bold"
+                        : active
+                          ? "bg-amber-400/20 text-amber-200"
+                          : "bg-stone-200/70 text-stone-600"
                     }`}
                   >
-                    {count}
+                    {tab.key === "cotizador" && pendingWebCount > 0
+                      ? `${count} web`
+                      : count}
                   </span>
                 )}
               </button>
@@ -207,6 +215,25 @@ function AppShell() {
               className="text-xs font-semibold underline cursor-pointer"
             >
               Cerrar
+            </button>
+          </div>
+        )}
+
+        {pendingWebCount > 0 && activeTab !== "cotizador" && (
+          <div className="mb-5 rounded-xl bg-amber-50 border border-amber-300/80 px-4 py-3 text-sm text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <span>
+              Tienes <strong>{pendingWebCount}</strong>{" "}
+              {pendingWebCount === 1
+                ? "cotización nueva"
+                : "cotizaciones nuevas"}{" "}
+              desde <strong>lalulamparas.com</strong> por revisar.
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveTab("cotizador")}
+              className="self-start sm:self-auto px-3 py-1.5 rounded-full bg-stone-950 text-amber-300 text-xs font-semibold hover:bg-stone-800 transition cursor-pointer"
+            >
+              Ir al Cotizador
             </button>
           </div>
         )}

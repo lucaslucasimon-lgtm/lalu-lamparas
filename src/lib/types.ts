@@ -1,3 +1,79 @@
+export type CotizacionOrigen =
+  | "manual"
+  | "web_whatsapp"
+  | "web_correo"
+  | "web_prueba";
+
+export type EstadoRevisionCotizacion = "por_revisar" | "lista";
+
+export type WebRecipeComponentModo =
+  | "fijo"
+  | "por_metro_viga"
+  | "por_metro_luz"
+  | "por_metro_cable"
+  | "perfiles_por_viga";
+
+export interface WebRecipeComponentRule {
+  id: string;
+  nombre: string;
+  modo: WebRecipeComponentModo;
+  cantidad: number;
+  fallback_precio: number;
+  unidad?: string;
+}
+
+export interface WebQuoteRecipeConfig {
+  viga_espesor_cm: number;
+  viga_ancho_cm: number;
+  margen_punta_cm: number;
+  largo_viga_default_cm: number;
+  largo_cable_default_cm: number;
+  horas_hasta_150: number;
+  horas_151_a_199: number;
+  horas_desde_200: number;
+  activar_pieza_unica: boolean;
+  activar_madera_rescatada: boolean;
+  componentes: WebRecipeComponentRule[];
+}
+
+export interface DesgloseCalculoItem {
+  nombre: string;
+  cantidad: number;
+  unidad: string;
+  precio_unitario: number;
+  subtotal: number;
+  fuente_precio: "catalogo" | "referencia";
+}
+
+export interface DesgloseCalculoWeb {
+  es_colgante: boolean;
+  formato: string;
+  canal: "whatsapp" | "correo" | "prueba";
+  espacio?: string;
+  largo_mesa_cm?: number | null;
+  largo_viga_cm?: number | null;
+  largo_luz_cm?: number | null;
+  largo_cables_cm?: number | null;
+  altura_techo_cm?: number | null;
+  usando_medidas_default?: boolean;
+  madera?: {
+    espesor_cm: number;
+    ancho_cm: number;
+    largo_cm: number;
+    volumen_cm3: number;
+    costo_neto: number;
+    costo_con_iva: number;
+  } | null;
+  componentes: DesgloseCalculoItem[];
+  total_madera: number;
+  total_componentes: number;
+  horas_aplicadas: number;
+  regla_horas: string;
+  advertencia?: string;
+  detalle_original?: string;
+  recibido_en?: string;
+}
+
 export interface LaluConfig {
   id: number;
   valor_hora: number;
@@ -6,6 +82,7 @@ export interface LaluConfig {
   recargo_madera_rescatada: number; // e.g. 0.10 = 10%
   iva: number; // e.g. 0.19 = 19%
   tasa_usd: number; // e.g. 950
+  receta_web?: WebQuoteRecipeConfig | null;
 }
 
 export interface Componente {
@@ -76,12 +153,16 @@ export interface Cotizacion {
   cliente_correo?: string;
   cliente_telefono?: string;
   cliente_ciudad?: string;
+  cliente_perfil?: string;
   lampara_id?: string | null;
   costo_materiales: number;
   horas: number;
   pieza_unica: boolean;
   madera_rescatada: boolean;
   notas: string;
+  origen?: CotizacionOrigen;
+  estado_revision?: EstadoRevisionCotizacion;
+  desglose_calculo?: DesgloseCalculoWeb | null;
   created_at?: string;
 }
 

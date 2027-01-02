@@ -291,6 +291,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     await loadCloudData();
   };
 
+  const isMissingSchemaColumn = (err?: { message?: string; code?: string } | null) => {
+    if (!err) return false;
+    if (err.code === "42703") return true;
+    return /origen|estado_revision|cliente_perfil|desglose_calculo|receta_web|column .* does not exist/i.test(
+      err.message || ""
+    );
+  };
+
   const updateConfig = async (next: Partial<LaluConfig>) => {
     const updated = { ...config, ...next };
     setConfig(updated);
@@ -298,6 +306,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const res = await supabase
         .from("lalu_config")
         .upsert({ ...updated, id: 1, updated_at: new Date().toISOString() });
+      if (res.error && isMissingSchemaColumn(res.error)) {
+        const classicConfig = { ...updated };
+        delete classicConfig.receta_web;
+        await supabase
+          .from("lalu_config")
+          .upsert({ ...classicConfig, id: 1, updated_at: new Date().toISOString() });
+        setError(
+          "Para guardar la receta web en Supabase, ejecuta el SQL de migración en Configuración → Conexión WordPress."
+        );
+        return;
+      }
       checkErr(res);
     } else {
       persistLocal({ config: updated });
@@ -388,10 +407,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       0
     );
     const nextNum = item.numero_cotizacion ?? maxNum + 1;
-    const withNum = { ...item, numero_cotizacion: nextNum };
+    const withNum: Omit<Cotizacion, "id"> = {
+      ...item,
+      numero_cotizacion: nextNum,
+      origen: item.origen ?? "manual",
+      estado_revision: item.estado_revision ?? "lista",
+      cliente_perfil: item.cliente_perfil ?? "",
+      desglose_calculo: item.desglose_calculo ?? null,
+    };
 
     if (isCloud && supabase) {
       const res = await supabase.from("cotizaciones").insert(withNum).select().single();
+      if (res.error && isMissingSchemaColumn(res.error)) {
+        const classicPayload = { ...withNum };
+        delete classicPayload.origen;
+        delete classicPayload.estado_revision;
+        delete classicPayload.cliente_perfil;
+        delete classicPayload.desglose_calculo;
+        const fallbackRes = await supabase
+          .from("cotizaciones")
+          .insert(classicPayload)
+          .select()
+          .single();
+        if (!checkErr(fallbackRes) && fallbackRes.data) {
+          setCotizaciones((prev) => [fallbackRes.data as Cotizacion, ...prev]);
+        }
+        return;
+      }
       if (!checkErr(res) && res.data) {
         setCotizaciones((prev) => [res.data as Cotizacion, ...prev]);
       }
@@ -412,6 +454,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setCotizaciones(next);
     if (isCloud && supabase) {
       const res = await supabase.from("cotizaciones").update(patch).eq("id", id);
+      if (res.error && isMissingSchemaColumn(res.error)) {
+        const classicPatch = { ...patch };
+        delete classicPatch.origen;
+        delete classicPatch.estado_revision;
+        delete classicPatch.cliente_perfil;
+        delete classicPatch.desglose_calculo;
+        if (Object.keys(classicPatch).length > 0) {
+          const fallbackRes = await supabase
+            .from("cotizaciones")
+            .update(classicPatch)
+            .eq("id", id);
+          checkErr(fallbackRes);
+        }
+        return;
+      }
       checkErr(res);
     } else {
       persistLocal({ cotizaciones: next });

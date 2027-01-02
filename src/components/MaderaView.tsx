@@ -3,19 +3,13 @@
 import React, { useMemo, useState } from "react";
 import { Plus, Trash2, ArrowRight } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { calcPiezaMadera, calcTablaStats, formatCLP, formatNumber } from "@/lib/calculations";
+import {
+  REFERENCIA_ASERRADERO,
+  calcPiezaMadera,
+  formatCLP,
+  formatNumber,
+} from "@/lib/calculations";
 import type { PiezaMadera } from "@/lib/types";
-
-// Referencia fija de aserradero tomada del Excel (1" x 6" x 6' a $12.948 neto)
-const REFERENCIA_ASERRADERO = calcTablaStats({
-  espesor: 1,
-  espesor_unidad: "pulgada",
-  ancho: 6,
-  ancho_unidad: "pulgada",
-  largo: 6,
-  largo_unidad: "pie",
-  precio_neto: 12948,
-});
 
 interface MaderaViewProps {
   onSendToLampara: (piezas: PiezaMadera[]) => void;

@@ -679,9 +679,9 @@ export function buildWordPressPhpProxySnippet(
   const safeEndpoint = (endpointUrl || "https://lalu-lamparas.vercel.app/api/cotizaciones/web").replace(/'/g, "");
   const safeToken = (tokenPlaceholder || "TU_TOKEN_SECRETO").replace(/'/g, "");
 
-  return `<?php
-/**
- * Proxy seguro Lalú Lámparas (WPCode → PHP Snippet, ejecutar en todo el sitio)
+  return `/**
+ * Proxy seguro Lalú Lámparas (WPCode → Fragmento de PHP, ejecutar en todas partes)
+ * Nota: WPCode NO requiere etiqueta <?php al inicio.
  * Mantiene LALU_WEB_WEBHOOK_TOKEN oculto en el servidor WordPress.
  */
 add_action('rest_api_init', function () {
